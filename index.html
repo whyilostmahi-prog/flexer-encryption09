@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FLEXER ENCRYPTION — Encrypt Everything. Fear Nothing.</title>
+<meta name="description" content="FLEXER ENCRYPTION — on-device AES-256-GCM encryption for files, code and whole projects. Files and passwords stay in your browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23ffffff' d='M24 3 5 10v12c0 11 7.5 20.4 19 23 11.5-2.6 19-12 19-23V10L24 3z'/%3E%3Cpath fill='%2316141f' d='m20.3 30.2-7-7 3-3 4 4 11.2-11.2 3 3-14.2 14.2z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&family=Hanken+Grotesk:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+:root{
+ --bg:hsl(246 24% 4%); --bg2:hsl(246 20% 7%); --card:hsl(246 20% 8%); --card2:hsl(246 18% 12%);
+ --primary:hsl(42 66% 64%); --primary-deep:hsl(42 66% 48%); --violet:hsl(266 92% 74%); --azure:hsl(203 96% 65%); --success:hsl(155 60% 58%); --danger:#f87171;
+ --text:hsl(40 20% 94%); --muted:hsl(246 12% 70%); --line:hsl(42 66% 64% / .20); --line-soft:hsl(0 0% 100% / .07);
+ --font-h:'Unbounded',sans-serif; --font-b:'Hanken Grotesk',system-ui,sans-serif; --font-m:'JetBrains Mono',monospace;
+ --radius:18px;
+}
+body.light{
+ --bg:hsl(40 33% 96%); --bg2:hsl(40 30% 92%); --card:#ffffff; --card2:hsl(40 33% 94%);
+ --primary:hsl(37 72% 38%); --primary-deep:hsl(37 72% 30%); --violet:hsl(266 60% 48%); --azure:hsl(203 80% 42%); --success:hsl(155 55% 36%);
+ --text:hsl(246 24% 12%); --muted:hsl(246 10% 42%); --line:hsl(37 72% 33% / .28); --line-soft:hsl(246 24% 12% / .08);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--font-b);min-height:100vh;overflow-x:hidden;transition:background .3s,color .3s}
+::selection{background:var(--primary);color:#161204}
+::-webkit-scrollbar{width:9px;height:9px}::-webkit-scrollbar-track{background:var(--bg2)}::-webkit-scrollbar-thumb{background:var(--primary-deep);border-radius:99px}
+a{color:var(--primary)}
+#bgCanvas{position:fixed;inset:0;z-index:0;pointer-events:none}
+#gridLayer{position:fixed;inset:0;z-index:0;pointer-events:none;display:none;background-image:linear-gradient(hsl(42 66% 64% / .05) 1px,transparent 1px),linear-gradient(90deg,hsl(42 66% 64% / .05) 1px,transparent 1px);background-size:52px 52px;mask-image:radial-gradient(ellipse 90% 70% at 50% 0%,#000 30%,transparent 78%)}
+#loader{position:fixed;inset:0;background:var(--bg);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;transition:opacity .6s,visibility .6s}
+#loader.done{opacity:0;visibility:hidden}
+.loader-shield{font-size:68px;filter:drop-shadow(0 0 26px hsl(42 66% 64% / .6))}
+.shield-mark{display:inline-block;width:1em;height:1em;flex:0 0 auto;color:#fff;vertical-align:middle;transform-origin:center;filter:drop-shadow(0 0 .16em currentColor);animation:shieldColorShift 10s ease-in-out infinite,shieldPulse 2.8s ease-in-out infinite}
+@keyframes shieldColorShift{0%,100%{color:#fff}25%{color:#f6d98a}50%{color:#aa8cff}75%{color:#53d5ff}}
+@keyframes shieldPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.055)}}
+@keyframes pulseGlow{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+@keyframes floatMark{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-7px) rotate(2deg)}}
+@keyframes ambientGlow{from{opacity:.72;transform:scale(1);filter:hue-rotate(0deg)}to{opacity:1;transform:scale(1.035);filter:hue-rotate(12deg)}}
+@keyframes softReveal{from{opacity:0;clip-path:inset(0 0 12% 0)}to{opacity:1;clip-path:inset(0)}}
+@keyframes premiumSheen{to{background-position:220% center}}
+.loader-bar{width:240px;height:4px;background:var(--card2);border-radius:99px;overflow:hidden}
+.loader-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--primary-deep),var(--primary));animation:load 1.4s forwards}
+@keyframes load{to{width:100%}}
+.loader-txt{font-family:var(--font-h);letter-spacing:.32em;font-size:11px;color:var(--primary)}
+/* ===== Join gate ===== */
+#joinGate{position:fixed;inset:0;z-index:10000;background:hsl(246 24% 4% / .93);backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:center;padding:20px;overflow-y:auto}
+body.light #joinGate{background:hsl(40 33% 96% / .93)}
+#joinGate.hidden{display:none}
+.join-card{max-width:500px;width:100%;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:30px 28px;text-align:center;box-shadow:0 30px 90px rgba(0,0,0,.55);animation:rise .6s cubic-bezier(.2,.9,.3,1.1)}
+@keyframes rise{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+.join-logo{font-size:46px;filter:drop-shadow(0 0 20px hsl(42 66% 64% / .55));animation:floatMark 3.8s ease-in-out infinite}
+.join-title{font-family:var(--font-h);font-size:clamp(22px,5vw,32px);font-weight:700;margin:12px 0 6px}
+.join-title span{color:var(--primary)}
+.join-sub{color:var(--muted);font-size:14.5px;line-height:1.65;max-width:440px;margin:0 auto}
+.join-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
+.join-btn{display:flex;align-items:center;gap:10px;min-width:0;min-height:58px;padding:10px 13px;border-radius:13px;text-decoration:none;color:#fff;font-size:13.5px;font-weight:700;text-align:left;transition:transform .2s,filter .2s,box-shadow .2s;animation:softReveal .65s both}
+.join-btn:hover{transform:translateY(-2px);filter:brightness(1.08);box-shadow:0 8px 20px rgba(0,0,0,.22)}
+.join-btn .ic{width:36px;height:36px;flex:0 0 36px;display:grid;place-items:center;background:rgba(255,255,255,.17);border:1px solid rgba(255,255,255,.16);border-radius:50%;box-shadow:inset 0 1px rgba(255,255,255,.18)}
+.join-btn .ic svg{width:22px;height:22px;display:block;fill:currentColor}
+.join-btn .label{min-width:0;line-height:1.2}
+.join-btn small{display:block;font-weight:500;opacity:.86;font-size:11px;margin-top:3px;white-space:nowrap}
+.join-btn .st{margin-left:auto;font-size:10px;background:rgba(0,0,0,.2);padding:5px 8px;border-radius:99px;font-family:var(--font-m);white-space:nowrap}
+.wa-btn{background:linear-gradient(135deg,#128c4a,#25d366);border:1px solid rgba(255,255,255,.13);box-shadow:inset 0 1px rgba(255,255,255,.18),0 5px 16px rgba(37,211,102,.13)}
+.tg-btn{background:linear-gradient(135deg,#168acb,#2aabee);border:1px solid rgba(255,255,255,.13);box-shadow:inset 0 1px rgba(255,255,255,.18),0 5px 16px rgba(42,171,238,.13)}
+.wa-btn{animation-delay:.1s}.tg-btn{animation-delay:.22s}
+.continue-btn{width:100%;margin-top:18px;padding:16px;border-radius:15px;border:1px solid var(--primary);background:transparent;color:var(--primary);font-family:var(--font-h);font-size:13px;font-weight:600;letter-spacing:.08em;cursor:pointer;transition:.3s}
+.continue-btn:hover:not(:disabled){background:var(--primary);color:#161204}
+.continue-btn:disabled{opacity:.4;cursor:not-allowed}
+.join-note{font-size:12px;color:var(--muted);margin-top:13px;line-height:1.6}
+.join-checks{display:flex;gap:9px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+.join-checks span{font-size:11px;font-family:var(--font-m);border:1px solid var(--line);padding:6px 12px;border-radius:99px;color:var(--primary)}
+@media(max-width:520px){.join-card{padding:26px 18px}.join-actions{grid-template-columns:1fr;gap:9px;margin-top:16px}.join-btn{min-height:54px}.join-btn .st{font-size:9px}}
+/* ===== App shell ===== */
+#app{display:none;position:relative;z-index:1}
+#app.on{display:flex}
+.sidebar{width:278px;flex:0 0 278px;height:100vh;position:sticky;top:0;background:var(--bg2);border-right:1px solid var(--line-soft);padding:20px 14px;overflow-y:auto;z-index:50}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--text);padding:4px 8px 16px;border-bottom:1px solid var(--line-soft);margin-bottom:8px}
+.brand .bic{font-size:32px;filter:drop-shadow(0 0 12px hsl(42 66% 64% / .5))}
+.brand h1{font-family:var(--font-h);font-size:14.5px;font-weight:700;letter-spacing:.04em;line-height:1.25}
+.brand p{font-size:9px;letter-spacing:.3em;color:var(--primary);font-family:var(--font-h);margin-top:3px}
+.nav-sec{font-size:10px;letter-spacing:.26em;text-transform:uppercase;color:var(--muted);font-family:var(--font-h);margin:20px 10px 8px}
+.nav-item{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:12px;color:var(--muted);text-decoration:none;font-size:14px;font-weight:600;transition:.22s;border:1px solid transparent}
+.nav-item:hover{color:var(--text);background:var(--card2);transform:translateX(3px)}
+.nav-item.active{color:var(--primary);background:hsl(42 66% 64% / .10);border-color:var(--line)}
+.nav-item .ni{font-size:16px;width:21px;text-align:center;flex:0 0 21px}
+.side-cta{margin-top:22px;border:1px solid var(--line);border-radius:16px;padding:15px;background:linear-gradient(160deg,hsl(42 66% 64% / .10),hsl(266 92% 74% / .08))}
+.side-cta .t{font-family:var(--font-h);font-size:10.5px;letter-spacing:.12em;color:var(--primary)}
+.side-cta a{display:flex;align-items:center;gap:9px;color:#fff;text-decoration:none;font-size:13px;font-weight:700;padding:9px 11px;border-radius:10px;margin-top:9px}
+.side-cta .wa{background:#1fa855}.side-cta .tg{background:#1d94d6}
+.main{flex:1;min-width:0;padding:22px clamp(16px,3vw,42px) 60px;max-width:1160px;margin:0 auto;width:100%}
+.topbar{display:flex;align-items:center;gap:12px;margin-bottom:26px;flex-wrap:wrap}
+.topbar .sp{flex:1}
+.crumbs{color:var(--muted);font-size:14px}.crumbs b{color:var(--text)}
+.icon-btn{width:42px;height:42px;border-radius:12px;border:1px solid var(--line-soft);background:var(--card);color:var(--text);cursor:pointer;font-size:17px;display:grid;place-items:center;transition:.22s}
+.icon-btn:hover{border-color:var(--primary);transform:translateY(-1px)}
+.menu-btn{display:none}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-family:var(--font-m);padding:5px 11px;border-radius:99px;border:1px solid var(--line);color:var(--primary);white-space:nowrap;background:var(--card)}
+.badge.gold{background:hsl(42 66% 64% / .12)}
+.badge.ok{color:var(--success);border-color:hsl(155 60% 58% / .4)}
+.badge.err{color:var(--danger);border-color:hsl(0 90% 70% / .4)}
+.page{display:none;animation:pageIn .45s cubic-bezier(.2,.9,.3,1)}
+.page.on{display:block}
+@keyframes pageIn{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.kick{font-family:var(--font-h);font-size:10.5px;letter-spacing:.32em;color:var(--primary);text-transform:uppercase;margin-bottom:12px}
+.hero{border:1px solid var(--line-soft);border-radius:24px;padding:clamp(26px,5vw,52px);background:linear-gradient(150deg,var(--card2),var(--card));margin-bottom:26px;position:relative;overflow:hidden}
+.hero:after{content:'';position:absolute;inset:0;background:radial-gradient(560px 260px at 88% 0%,hsl(266 92% 74% / .16),transparent 60%),radial-gradient(460px 240px at 6% 100%,hsl(42 66% 64% / .14),transparent 60%);pointer-events:none;animation:ambientGlow 9s ease-in-out infinite alternate}
+.hero h2{font-family:var(--font-h);font-size:clamp(28px,5.4vw,52px);font-weight:700;line-height:1.14;position:relative;z-index:1}
+.hero h2 .gold{color:var(--primary)}
+.hero p{color:var(--muted);max-width:620px;line-height:1.7;margin-top:15px;position:relative;z-index:1;font-size:15.5px}
+.hero .row{display:flex;gap:13px;margin-top:26px;flex-wrap:wrap;position:relative;z-index:1}
+.btn{display:inline-flex;align-items:center;gap:9px;padding:14px 24px;border-radius:14px;font-weight:700;font-size:14.5px;cursor:pointer;border:1px solid transparent;text-decoration:none;transition:.25s;font-family:var(--font-b)}
+.btn-gold{background:linear-gradient(120deg,var(--primary-deep),var(--primary));color:#161204;box-shadow:0 8px 26px hsl(42 66% 64% / .28)}
+.btn-gold:hover{transform:translateY(-2px);box-shadow:0 12px 34px hsl(42 66% 64% / .4)}
+body.light .btn-gold{color:#fff}
+.btn-ghost{background:transparent;border-color:var(--line);color:var(--text)}
+.btn-ghost:hover{border-color:var(--primary);transform:translateY(-2px)}
+.btn-violet{background:linear-gradient(120deg,hsl(266 70% 52%),var(--violet));color:#fff}
+.btn-violet:hover{transform:translateY(-2px)}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none!important}
+.demo-box{border:1px solid var(--line);border-radius:22px;padding:clamp(20px,3vw,30px);background:var(--card);margin-bottom:30px}
+.demo-out{margin-top:16px;background:var(--bg2);border:1px solid var(--line-soft);border-radius:14px;padding:15px 17px;font-family:var(--font-m);font-size:12.5px;line-height:1.7;word-break:break-all;color:var(--muted);min-height:54px}
+.protect{display:flex;gap:13px;margin-top:20px;border:1px solid hsl(155 60% 58% / .35);background:hsl(155 60% 58% / .07);border-radius:15px;padding:15px 18px;font-size:13.5px;line-height:1.65;color:var(--muted)}
+.protect b{color:var(--success)} .protect .pic{font-size:22px;line-height:1;display:inline-grid;place-items:start center;flex:0 0 22px}
+.sec-t{font-family:var(--font-h);font-size:clamp(20px,3vw,27px);font-weight:600;margin-bottom:8px}
+.sec-s{color:var(--muted);line-height:1.65;max-width:680px;font-size:15px}
+.vault-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;margin:18px 0 32px}
+.vault{background:var(--card);border:1px solid var(--line-soft);border-radius:18px;padding:22px;text-decoration:none;color:var(--text);display:block;transition:.25s;animation:softReveal .6s both}
+.vault-grid .vault:nth-child(2){animation-delay:.08s}.vault-grid .vault:nth-child(3){animation-delay:.16s}.vault-grid .vault:nth-child(4){animation-delay:.24s}.vault-grid .vault:nth-child(5){animation-delay:.32s}
+.vault:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:0 16px 38px rgba(0,0,0,.35)}
+.vault .vic{font-size:30px;margin-bottom:11px}
+.vault h3{font-family:var(--font-h);font-size:15px;font-weight:600;margin-bottom:7px}
+.vault p{color:var(--muted);font-size:13.5px;line-height:1.6}
+.vault .go{color:var(--primary);font-size:13px;font-weight:700;margin-top:13px;display:inline-block}
+.anatomy{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:14px;margin-bottom:8px}
+.ana{background:var(--card);border:1px solid var(--line-soft);border-radius:16px;padding:18px}
+.ana .an{font-family:var(--font-h);font-size:14px;font-weight:600;color:var(--primary)}
+.ana .asz{font-family:var(--font-m);font-size:11.5px;color:var(--violet);margin:5px 0 8px}
+.ana p{color:var(--muted);font-size:13px;line-height:1.6}
+.panel{background:var(--card);border:1px solid var(--line-soft);border-radius:20px;padding:clamp(20px,3vw,32px);margin-bottom:20px}
+.panel h3{font-family:var(--font-h);font-size:17px;font-weight:600;margin-bottom:6px}
+.panel .sub{color:var(--muted);font-size:14px;line-height:1.65;margin-bottom:17px}
+.drop{border:2px dashed hsl(42 66% 64% / .4);border-radius:18px;padding:38px 22px;text-align:center;cursor:pointer;transition:.25s;background:hsl(42 66% 64% / .04)}
+.drop:hover,.drop.over{border-color:var(--primary);background:hsl(42 66% 64% / .10)}
+.drop .dic{font-size:46px}
+.drop b{display:block;font-family:var(--font-h);font-size:15px;font-weight:600;margin:11px 0 6px}
+.drop span{color:var(--muted);font-size:13px;line-height:1.6}
+.field{margin-bottom:15px}
+.field label{display:block;font-size:11px;letter-spacing:.16em;font-family:var(--font-h);color:var(--primary);margin-bottom:8px;text-transform:uppercase}
+.input{width:100%;background:var(--bg2);border:1px solid var(--line-soft);border-radius:13px;padding:13px 15px;color:var(--text);font-family:var(--font-b);font-size:14.5px;outline:none;transition:.22s}
+.input:focus{border-color:var(--primary);box-shadow:0 0 0 3px hsl(42 66% 64% / .18)}
+textarea.input{resize:vertical;line-height:1.6}
+select.input{appearance:none}
+.pw-msg{font-size:12.5px;color:var(--muted);margin-top:7px;font-family:var(--font-m)}
+.pw-msg.bad{color:var(--danger)} .pw-msg.good{color:var(--success)}
+.chk{display:flex;align-items:flex-start;gap:11px;padding:11px 14px;border:1px solid var(--line-soft);border-radius:13px;margin-bottom:10px;cursor:pointer;font-size:14px;background:var(--bg2);line-height:1.5}
+.chk:hover{border-color:var(--primary)}
+.chk input{accent-color:var(--primary);width:17px;height:17px;margin-top:2px;cursor:pointer;flex:0 0 17px}
+.chk small{color:var(--muted);display:block;font-size:12px;margin-top:2px}
+.filelist{display:flex;flex-direction:column;gap:9px;margin-top:14px}
+.filerow{display:flex;align-items:center;gap:11px;border:1px solid var(--line-soft);border-radius:13px;padding:11px 15px;background:var(--bg2);font-size:13.5px;animation:pageIn .35s}
+.filerow .fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--font-m);font-size:12.5px}
+.filerow .fs{color:var(--muted);font-size:12px;font-family:var(--font-m);white-space:nowrap}
+.filerow .fx{background:none;border:none;color:var(--danger);cursor:pointer;font-size:16px}
+.progress{height:11px;background:var(--card2);border-radius:99px;overflow:hidden;margin:15px 0 8px;display:none}
+.progress.on{display:block}
+.progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--primary));transition:width .35s;border-radius:99px}
+.prog-txt{font-family:var(--font-m);font-size:12px;color:var(--primary);display:none;margin-bottom:6px}
+.prog-txt.on{display:block}
+.log{background:#07070d;border:1px solid var(--line-soft);border-radius:14px;padding:14px 16px;font-family:var(--font-m);font-size:12px;line-height:1.8;color:#a9e8c5;max-height:250px;overflow-y:auto;white-space:pre-wrap;word-break:break-word;margin-top:15px}
+body.light .log{background:#171510}
+.log .warn{color:#fcd34d}.log .err{color:#fca5a5}.log .dim{color:#8b8b9e}
+.outbox{display:none;margin-top:17px;border:1px solid hsl(155 60% 58% / .4);background:hsl(155 60% 58% / .07);border-radius:16px;padding:18px}
+.outbox.on{display:block;animation:pageIn .4s}
+.outbox h4{font-family:var(--font-h);color:var(--success);font-size:15px;margin-bottom:7px}
+.outbox p{font-size:13.5px;color:var(--muted);line-height:1.6}
+.outbox .row{display:flex;gap:11px;margin-top:13px;flex-wrap:wrap}
+.sm-btn{padding:8px 14px;border-radius:10px;border:1px solid var(--line-soft);background:transparent;color:var(--text);cursor:pointer;font-size:13px;font-weight:600;transition:.2s;font-family:var(--font-b)}
+.sm-btn:hover{border-color:var(--primary);color:var(--primary)}
+.sm-btn.danger:hover{border-color:var(--danger);color:var(--danger)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:15px;margin-bottom:22px}
+.stat{background:var(--card);border:1px solid var(--line-soft);border-radius:17px;padding:20px;transition:.25s}
+.stat:hover{transform:translateY(-3px);border-color:var(--primary)}
+.stat .ic{font-size:24px}
+.stat .num{font-family:var(--font-h);font-size:27px;font-weight:700;margin:8px 0 2px;color:var(--primary)}
+.stat .lbl{color:var(--muted);font-size:13px;line-height:1.5}
+.stat .bar{height:5px;background:var(--card2);border-radius:99px;margin-top:11px;overflow:hidden}
+.stat .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--primary-deep),var(--primary));border-radius:99px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:17px}
+@media(max-width:820px){.two{grid-template-columns:1fr}}
+.viz{display:flex;gap:4px;align-items:flex-end;height:62px;margin:12px 0}
+.viz i{flex:1;background:linear-gradient(180deg,var(--violet),var(--primary));border-radius:4px 4px 0 0;min-height:6px;transition:height .5s;opacity:.9}
+.setrow{display:flex;align-items:center;gap:14px;padding:14px 4px;border-bottom:1px solid var(--line-soft)}
+.setrow .st2{flex:1}.setrow .st2 b{font-size:14.5px}.setrow .st2 p{color:var(--muted);font-size:12.5px;margin-top:2px;line-height:1.5}
+.timeline{display:flex;flex-direction:column}
+.tl{display:flex;gap:13px;padding:12px 4px;border-bottom:1px solid var(--line-soft);font-size:13.5px;align-items:flex-start;line-height:1.55}
+.tl .dot{width:10px;height:10px;border-radius:50%;background:var(--primary);margin-top:6px;flex:0 0 10px}
+.tl small{color:var(--muted);display:block;font-size:11.5px;margin-top:2px;font-family:var(--font-m)}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-family:var(--font-h);font-size:10.5px;letter-spacing:.12em;color:var(--primary);padding:11px 9px;border-bottom:1px solid var(--line);text-transform:uppercase}
+td{padding:12px 9px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
+.empty{text-align:center;color:var(--muted);padding:32px 16px;font-size:14px;line-height:1.7}
+.empty .eic{font-size:40px;display:block;margin-bottom:10px;opacity:.7}
+.note{border-left:3px solid var(--primary);background:hsl(42 66% 64% / .07);border-radius:0 13px 13px 0;padding:13px 17px;font-size:13.5px;line-height:1.65;color:var(--muted);margin:15px 0}
+.note.purple{border-color:var(--violet);background:hsl(266 92% 74% / .08)}
+.note b{color:var(--text)}
+pre.code{background:#07070d;border:1px solid var(--line-soft);border-radius:14px;padding:16px;font-family:var(--font-m);font-size:12px;overflow:auto;line-height:1.7;color:#d6d3e0;max-height:320px;white-space:pre}
+body.light pre.code{background:#171510}
+.prose p{color:var(--muted);line-height:1.8;margin-bottom:13px;font-size:14.5px}
+.prose h4{font-family:var(--font-h);font-size:14px;margin:20px 0 9px;color:var(--primary)}
+.kbd{font-family:var(--font-m);background:hsl(42 66% 64% / .13);border:1px solid var(--line);padding:2px 8px;border-radius:7px;font-size:12px;color:var(--primary)}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+@media(max-width:760px){.compare{grid-template-columns:1fr}}
+.switch{position:relative;width:50px;height:27px;flex:0 0 50px}
+.switch input{opacity:0;width:0;height:0}
+.switch .sl{position:absolute;inset:0;background:var(--card2);border-radius:99px;cursor:pointer;transition:.3s;border:1px solid var(--line-soft)}
+.switch .sl:before{content:'';position:absolute;width:20px;height:20px;border-radius:50%;background:var(--primary);top:3px;left:3px;transition:.3s}
+.switch input:checked+.sl{background:linear-gradient(120deg,var(--primary-deep),var(--primary))}
+.switch input:checked+.sl:before{transform:translateX(23px);background:#fff}
+.footer{margin-top:40px;border-top:1px solid var(--line-soft);padding-top:22px;color:var(--muted);font-size:13px;line-height:1.9;text-align:center}
+.footer a{color:var(--primary);text-decoration:none}
+.footer-credits{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin:12px 0 6px}
+.premium-tag{display:inline-flex;align-items:center;gap:6px;padding:5px 13px;border-radius:99px;border:1px solid hsl(42 66% 64% / .55);color:#171208;font:700 10px var(--font-m);letter-spacing:.16em;background:linear-gradient(110deg,#a87516,#f6d98a,#fff1c5,#d3a13c,#f6d98a);background-size:220% auto;box-shadow:0 0 18px hsl(42 66% 64% / .2);animation:premiumSheen 4.2s linear infinite}
+.developer-credit{font:600 10px var(--font-m);letter-spacing:.18em;color:var(--muted)}
+.developer-credit b{color:var(--primary);font-weight:700}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+.toast-wrap{position:fixed;bottom:20px;right:20px;z-index:9500;display:flex;flex-direction:column;gap:10px;max-width:min(350px,90vw)}
+.toast{background:var(--card);border:1px solid var(--primary);border-radius:15px;padding:14px 18px;font-size:13.5px;box-shadow:0 16px 40px rgba(0,0,0,.5);animation:toastIn .4s cubic-bezier(.2,.9,.3,1.2);line-height:1.5}
+.toast.err{border-color:var(--danger)}
+.toast .shield-mark{font-size:16px;margin-right:7px;vertical-align:-.2em}
+.toast small{display:block;color:var(--muted);margin-top:3px;font-size:12px}
+@keyframes toastIn{from{opacity:0;transform:translateX(50px)}to{opacity:1;transform:none}}
+.toast.out{opacity:0;transform:translateX(50px);transition:.4s}
+@media(max-width:860px){
+ .sidebar{position:fixed;left:0;top:0;transform:translateX(-105%);transition:transform .35s;box-shadow:30px 0 60px rgba(0,0,0,.5)}
+ .sidebar.open{transform:none}
+ .menu-btn{display:grid}
+}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden"><symbol id="flexerShieldMark" viewBox="0 0 48 48"><path fill="currentColor" d="M24 3 5 10v12c0 11 7.5 20.4 19 23 11.5-2.6 19-12 19-23V10L24 3z"/><path fill="var(--bg)" d="m20.3 30.2-7-7 3-3 4 4 11.2-11.2 3 3-14.2 14.2z"/></symbol></svg>
+<canvas id="bgCanvas"></canvas>
+<div id="gridLayer"></div>
+<div id="loader"><div class="loader-shield"><svg class="shield-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><use href="#flexerShieldMark"></use></svg></div><div class="loader-bar"><i></i></div><div class="loader-txt">FLEXER ENCRYPTION</div></div>
+
+<!-- FORCE JOIN GATE -->
+<div id="joinGate">
+ <div class="join-card">
+  <div class="join-logo"><svg class="shield-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><use href="#flexerShieldMark"></use></svg></div>
+  <div class="join-title">FLEXER <span>ENCRYPTION</span></div>
+  <p class="join-sub">Open both channels before entering the dashboard. Opening a link does not verify membership.</p>
+  <div class="join-actions">
+   <a class="join-btn wa-btn" id="gateWa" href="https://whatsapp.com/channel/0029Vb8jfdnHVvTeWMzO0o2u" target="_blank" rel="noopener" aria-label="Open official FLEXER WhatsApp channel">
+    <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967c-.273-.099-.471-.148-.67.15c-.197.297-.767.966-.94 1.164c-.173.199-.347.223-.644.075c-.297-.15-1.255-.463-2.39-1.475c-.883-.788-1.48-1.761-1.653-2.059c-.173-.297-.018-.458.13-.606c.134-.133.298-.347.446-.52s.198-.298.298-.497c.099-.198.05-.371-.025-.52s-.669-1.612-.916-2.207c-.242-.579-.487-.5-.669-.51a13 13 0 0 0-.57-.01c-.198 0-.52.074-.792.372c-.272.297-1.04 1.016-1.04 2.479c0 1.462 1.065 2.875 1.213 3.074s2.096 3.2 5.077 4.487c.709.306 1.262.489 1.694.625c.712.227 1.36.195 1.871.118c.571-.085 1.758-.719 2.006-1.413s.248-1.289.173-1.413c-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214l-3.741.982l.998-3.648l-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884c2.64 0 5.122 1.03 6.988 2.898a9.82 9.82 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.82 11.82 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.9 11.9 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.82 11.82 0 0 0-3.48-8.413"/></svg></span>
+    <span class="label">WhatsApp<small>Join official channel</small></span><span class="st" id="waStatus">OPEN ↗</span>
+   </a>
+   <a class="join-btn tg-btn" id="gateTg" href="https://t.me/DEV_FLEXER_x_OFFICIAL_CHANNEL" target="_blank" rel="noopener" aria-label="Open official FLEXER Telegram channel">
+    <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12a12 12 0 0 0 12-12A12 12 0 0 0 12 0zm4.962 7.224c.1-.002.321.023.465.14a.5.5 0 0 1 .171.325c.016.093.036.306.02.472c-.18 1.898-.962 6.502-1.36 8.627c-.168.9-.499 1.201-.82 1.23c-.696.065-1.225-.46-1.9-.902c-1.056-.693-1.653-1.124-2.678-1.8c-1.185-.78-.417-1.21.258-1.91c.177-.184 3.247-2.977 3.307-3.23c.007-.032.014-.15-.056-.212s-.174-.041-.249-.024q-.159.037-5.061 3.345q-.72.495-1.302.48c-.428-.008-1.252-.241-1.865-.44c-.752-.245-1.349-.374-1.297-.789q.04-.324.893-.663q5.247-2.286 6.998-3.014c3.332-1.386 4.025-1.627 4.476-1.635"/></svg></span>
+    <span class="label">Telegram<small>Join official channel</small></span><span class="st" id="tgStatus">OPEN ↗</span>
+   </a>
+  </div>
+  <div class="join-checks"><span>🔐 AES-256-GCM</span><span>⚡ 100% On-Device</span><span>👑 VIP VAULT</span></div>
+  <button class="continue-btn" id="continueBtn" disabled>OPEN BOTH CHANNELS TO CONTINUE</button>
+  <p class="join-note">Membership cannot be automatically verified — WhatsApp has no official public API and Telegram checks need a bot backend — so we never fake it. Open both channels, then continue.</p>
+ </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+ <aside class="sidebar" id="sidebar">
+  <a class="brand" href="#/"><span class="bic"><svg class="shield-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><use href="#flexerShieldMark"></use></svg></span><div><h1>FLEXER ENCRYPTION</h1><p>ENCRYPT EVERYTHING</p></div></a>
+  <nav id="nav"></nav>
+  <div class="side-cta">
+   <div class="t">👑 OFFICIAL CHANNELS</div>
+   <a class="wa" id="sideWa" href="https://whatsapp.com/channel/0029Vb8jfdnHVvTeWMzO0o2u" target="_blank" rel="noopener">🟢 WhatsApp Channel ↗</a>
+   <a class="tg" id="sideTg" href="https://t.me/DEV_FLEXER_x_OFFICIAL_CHANNEL" target="_blank" rel="noopener">✈️ Telegram Channel ↗</a>
+  </div>
+ </aside>
+ <main class="main">
+  <div class="topbar">
+   <button class="icon-btn menu-btn" id="menuBtn">☰</button>
+   <span class="crumbs">Home / <b id="crumbNow">Dashboard</b></span>
+   <span class="badge gold">AES-256-GCM · PBKDF2 600K</span>
+   <div class="sp"></div>
+   <button class="icon-btn" id="themeBtn" title="Theme">🌙</button>
+   <button class="icon-btn" id="bellBtn" title="Notifications">🔔</button>
+   <button class="icon-btn" id="rejoinBtn" title="Join gate">🚪</button>
+  </div>
+
+  <section class="page" data-page="home">
+   <div class="hero">
+    <div class="kick">FLEXER ENCRYPTION</div>
+    <h2>Encrypt everything.<br><span class="gold">Fear nothing.</span></h2>
+    <p>Lock files, source code and whole projects with AES-256. It all happens on your device, so nothing you protect is ever uploaded.</p>
+    <div class="row">
+     <a class="btn btn-gold" href="#/encrypt/universal">Start encrypting →</a>
+     <a class="btn btn-ghost" href="#/decrypt">Decrypt a file</a>
+    </div>
+   </div>
+   <div class="demo-box">
+    <div class="kick" style="margin-bottom:4px">LIVE DEMO</div>
+    <h3 style="font-family:var(--font-h);font-size:17px;font-weight:500">Type a secret and watch it get encrypted</h3>
+    <div class="two" style="margin-top:16px">
+     <div class="field" style="margin:0"><label>YOUR SECRET</label><input class="input" id="demoIn" placeholder="Type anything secret…" value="my secret message"></div>
+     <div class="field" style="margin:0"><label>DEMO PASSWORD</label><input class="input" id="demoPass" placeholder="Demo password (not stored)" value="demo-password-123"></div>
+    </div>
+    <div class="demo-out" id="demoOut">Press encrypt — ciphertext appears here, locally.</div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:14px">
+     <button class="btn btn-gold" id="demoBtn" style="padding:12px 22px">🔐 Encrypt demo</button>
+     <button class="btn btn-ghost" id="demoDecBtn" style="padding:12px 22px">🔓 Decrypt back</button>
+    </div>
+    <div class="protect"><span class="pic"><svg class="shield-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><use href="#flexerShieldMark"></use></svg></span><div><b>On-device protection</b><br>AES-256-GCM · PBKDF2-SHA-256 · 600,000 iterations. Files and passwords stay in your browser. Lost passwords cannot be reset.</div></div>
+   </div>
+   <div class="kick">VAULTS</div>
+   <h3 class="sec-t">A separate vault for every kind of file</h3>
+   <p class="sec-s">Pick the kind of file you are sealing. Every vault uses the same AES-256-GCM core, tuned for its format.</p>
+   <div class="vault-grid" id="toolCards"></div>
+   <div class="kick">INSIDE THE SEAL</div>
+   <h3 class="sec-t">What is inside a sealed file</h3>
+   <p class="sec-s" style="margin-bottom:18px">Your password is stretched 600,000 times with PBKDF2 to make a 256-bit key. The key is never saved, so a lost password can't be recovered by anyone, including us.</p>
+   <div class="anatomy">
+    <div class="ana"><div class="an">Mark</div><div class="asz">4 bytes</div><p>Tells the Decryption Center this is a FLEXER file, whatever it is called.</p></div>
+    <div class="ana"><div class="an">Salt</div><div class="asz">16 bytes</div><p>Random for every file, so the same password never makes the same key twice.</p></div>
+    <div class="ana"><div class="an">Nonce</div><div class="asz">12 bytes</div><p>A fresh starting point for each block of the file.</p></div>
+    <div class="ana"><div class="an">Your file</div><div class="asz">same size as before</div><p>Contents, original name and type, all encrypted together.</p></div>
+    <div class="ana"><div class="an">Seal</div><div class="asz">16 bytes per block</div><p>If one bit changes, decryption stops and tells you the file is damaged.</p></div>
+   </div>
+  </section>
+
+  <section class="page" data-page="dashboard">
+   <div class="kick">WORKSPACE</div><h2 style="font-family:var(--font-h);font-size:clamp(26px,4vw,38px);font-weight:600;margin-bottom:8px">Dashboard</h2>
+   <p class="sec-s" style="margin-bottom:22px">Your vault activity on this device. Nothing is uploaded.</p>
+   <div id="gateBanner"></div>
+   <div class="stats" id="dashStats"></div>
+   <div class="two">
+    <div class="panel"><h3>📈 Encryption visualizer</h3><p class="sub">Live entropy waves from your vault.</p><div class="viz" id="viz"></div>
+     <div class="setrow"><div class="st2"><b>Security score</b><p id="secScoreTxt">—</p></div><span class="badge ok" id="secScoreBadge">—</span></div>
+     <div class="setrow"><div class="st2"><b>Local storage</b><p id="storageTxt">—</p></div><span class="badge" id="storageBadge">—</span></div>
+    </div>
+    <div class="panel"><h3>🕘 Recent activity</h3><p class="sub">Latest operations on this browser.</p><div class="timeline" id="dashTimeline"></div></div>
+   </div>
+   <div class="panel"><h3>⚡ Quick actions</h3><p class="sub">Jump straight into a vault.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap"><a class="btn btn-gold" href="#/encrypt/universal">🔐 Universal Encrypt</a><a class="btn btn-ghost" href="#/decrypt">🔓 Decryption Center</a><a class="btn btn-violet" href="#/telegram-bot">🤖 Telegram bots</a></div>
+   </div>
+  </section>
+
+  <section class="page" data-page="tool">
+   <div class="kick" id="toolKick">ENCRYPTION WORKSPACE</div>
+   <h2 id="toolTitle" style="font-family:var(--font-h);font-size:clamp(26px,4vw,38px);font-weight:600;margin-bottom:8px">—</h2>
+   <p class="sec-s" id="toolDesc" style="margin-bottom:20px">—</p>
+   <div class="panel" id="toolPanel"></div>
+  </section>
+
+  <section class="page" data-page="decrypt-center">
+   <div class="kick">DECRYPTION CENTER</div>
+   <h2 style="font-family:var(--font-h);font-size:clamp(26px,4vw,38px);font-weight:600;margin-bottom:8px">Decryption Center</h2>
+   <p class="sec-s" style="margin-bottom:22px">Restore FLEXER files with the password used to create them. Other encrypted formats aren’t supported.</p>
+   <div class="vault-grid" id="decryptCards"></div>
+  </section>
+
+  <section class="page" data-page="history">
+   <div class="kick">WORKSPACE</div>
+   <h2 style="font-family:var(--font-h);font-size:clamp(26px,4vw,38px);font-weight:600;margin-bottom:8px">Activity history</h2>
+   <p class="sec-s" style="margin-bottom:20px">Up to 100 operations on this browser. No filenames, contents, or passwords.</p>
+   <div class="panel">
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px"><button class="sm-btn" id="clearHistBtn">🗑️ Clear history</button><button class="sm-btn" id="exportHistBtn">⬇️ Export log</button></div>
+    <div style="overflow-x:auto"><table><thead><tr><th>Time</th><th>Operation</th><th>Detail</th><th>Size</th><th>Status</th><th></th></tr></thead><tbody id="histBody"></tbody></table></div>
+    <div class="empty" id="histEmpty"><span class="eic">🕘</span>No activity yet.</div>
+   </div>
+  </section>
+
+  <section class="page" data-page="downloads">
+   <div class="kick">WORKSPACE</div>
+   <h2 style="font-family:var(--font-h);font-size:clamp(26px,4vw,38px);font-weight:600;margin-bottom:8px">Download Center</h2>
+   <p class="sec-s" style="margin-bottom:20px">Files you encrypt or decrypt are saved by your browser from the tool itself. FLEXER keeps no copies.</p>
+   <div class="panel">
+    <h3>Your processed files</h3><p class="sub">This session only — the vault clears when you close the tab.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px"><button class="btn btn-gold" id="dlAllBtn" style="padding:12px 20px">📦 Download all as ZIP</button><button class="sm-btn danger" id="clearDlBtn">🗑️ Clear vault</button></div>
+    <div class="filelist" id="dlList"></div>
+    <div class="empty" id="dlEmpty"><span class="eic">📥</span>Nothing here yet.<br><a class="btn btn-ghost" href="#/encrypt/universal" style="margin-top:12px;padding:11px 20px">Open a file tool</a></div>
+   </div>
+  </section>
+
+  <section class="page" data-page="settings">
+   <div class="kick">WORKSPACE</div>
+   <h2 style="font-family:var(--font-h);font-size:clamp(26px,4vw,38px);font-weight:600;margin-bottom:20px">Settings</h2>
+   <div class="panel" id="settingsPanel"></div>
+  </section>
+
+  <section class="page" data-page="admin">
+   <div class="kick">RESTRICTED</div>
+   <h2 style="font-family:var(--font-h);font-size:clamp(26px,4vw,38px);font-weight:600;margin-bottom:8px">Admin Panel</h2>
+   <p class="sec-s" style="margin-bottom:20px">Configure channels, branding and limits. Protected by a password you set — stored only as a salted hash on this device.</p>
+   <div class="panel" id="adminPanel"></div>
+  </section>
+
+  <section class="page" data-page="about">
+   <div class="kick">ABOUT</div>
+   <h2 style="font-family:var(--font-h);font-size:clamp(28px,5vw,44px);font-weight:600;margin-bottom:22px">Encrypt everything. Fear nothing.</h2>
+   <div class="anatomy" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+    <div class="ana"><div class="an">Cipher</div><p style="margin-top:8px">AES-256-GCM, with a 128-bit seal that detects any change to the file.</p></div>
+    <div class="ana"><div class="an">Key</div><p style="margin-top:8px">PBKDF2-SHA-256, 600,000 rounds, fresh random salt per file. Argon2id is not built into browsers, so it is not used.</p></div>
+    <div class="ana"><div class="an">Where it runs</div><p style="margin-top:8px">In your browser. Files and passwords are never uploaded or stored by FLEXER.</p></div>
+    <div class="ana"><div class="an">Limits</div><p style="margin-top:8px">A lost password cannot be recovered. Code a browser or interpreter runs can always be read once it is decrypted, so nothing is 100% unbreakable.</p></div>
+   </div>
+   <div class="panel prose" style="margin-top:20px">
+    <h4>🔌 SEALED FILE FORMAT</h4>
+    <p>FLEXER files carry a <span class="kbd">FLX1</span> mark, a 16-byte salt and a 12-byte nonce, then AES-256-GCM blocks — each with its own 16-byte seal. The original filename and type are encrypted inside the payload, so sealed files can be renamed freely and still restore correctly.</p>
+    <pre class="code">// Reproduce anywhere with Web Crypto
+const key = await crypto.subtle.deriveKey(
+  {name:'PBKDF2', salt, iterations:600000, hash:'SHA-256'},
+  pwKey, {name:'AES-GCM', length:256}, false, ['decrypt']);
+const plain = await crypto.subtle.decrypt(
+  {name:'AES-GCM', iv}, key, block); // throws if tampered</pre>
+    <h4>COMMUNITY</h4>
+    <p><a style="color:var(--primary)" href="https://whatsapp.com/channel/0029Vb8jfdnHVvTeWMzO0o2u" target="_blank" rel="noopener">WhatsApp Channel</a> • <a style="color:var(--primary)" href="https://t.me/DEV_FLEXER_x_OFFICIAL_CHANNEL" target="_blank" rel="noopener">Telegram Channel</a></p>
+   </div>
+  </section>
+
+  <section class="page" data-page="contact">
+   <div class="kick">FLEXER</div>
+   <h2 style="font-family:var(--font-h);font-size:clamp(26px,4vw,38px);font-weight:600;margin-bottom:10px">Contact</h2>
+   <p class="sec-s" style="margin-bottom:20px">Reach FLEXER through the official channels, or contact the owner directly on Telegram. Never send passwords or bot tokens to anyone.</p>
+   <div class="two">
+    <a class="vault" href="https://whatsapp.com/channel/0029Vb8jfdnHVvTeWMzO0o2u" target="_blank" rel="noopener"><div class="vic">🟢</div><h3>WhatsApp channel</h3><p>Official FLEXER community on WhatsApp.</p><span class="go">Open channel ↗</span></a>
+    <a class="vault" href="https://t.me/DEV_FLEXER_x_OFFICIAL_CHANNEL" target="_blank" rel="noopener"><div class="vic">✈️</div><h3>Telegram channel</h3><p>Official FLEXER community on Telegram.</p><span class="go">Open channel ↗</span></a>
+    <a class="vault" href="https://t.me/DEV_FLEXER_X" target="_blank" rel="noopener"><div class="vic">✈️</div><h3>Contact the owner</h3><p>Telegram: @DEV_FLEXER_X — direct owner contact.</p><span class="go">Message owner ↗</span></a>
+   </div>
+   <div class="panel">
+    <h3>✉️ Send a message</h3><p class="sub">Opens your email client — nothing is stored on a server. Email: <a href="mailto:chh2850330@gmail.com">chh2850330@gmail.com</a>.</p>
+    <div class="field"><label>Your name</label><input class="input" id="cName" placeholder="Your name"></div>
+    <div class="field"><label>Message</label><textarea class="input" id="cMsg" rows="4" placeholder="How can FLEXER help?"></textarea></div>
+    <button class="btn btn-gold" id="cSend">✉️ Compose email</button>
+   </div>
+  </section>
+
+  <section class="page" data-page="privacy">
+   <div class="panel prose"><h3 style="font-family:var(--font-h);font-size:24px;font-weight:600;margin-bottom:16px">🔒 Privacy Policy</h3>
+    <p><b>Short version:</b> your files and passwords never leave your browser. All cryptography runs locally with the Web Crypto API.</p>
+    <h4>WHAT IS STORED</h4><p>Only on your device: join-gate choice, theme and background preference, settings, admin salted hash, and an activity log (operation type, size, status — no filenames, contents or passwords, capped at 100 entries). Session outputs live in memory and clear on tab close or “Clear vault”.</p>
+    <h4>WHAT WE NEVER COLLECT</h4><p>File contents, passwords, bot tokens or secret values are never transmitted, logged or stored.</p>
+    <h4>THIRD PARTIES</h4><p>Fonts and JSZip load from public CDNs. Channel buttons link to WhatsApp and Telegram under their own policies.</p>
+   </div>
+  </section>
+
+  <section class="page" data-page="terms">
+   <div class="panel prose"><h3 style="font-family:var(--font-h);font-size:24px;font-weight:600;margin-bottom:16px">📜 Terms of Service</h3>
+    <p>Use FLEXER ENCRYPTION only on files you own or are authorized to protect. You are solely responsible for remembering your passwords — FLEXER cannot recover them, by design.</p>
+    <h4>SECURITY HONESTY</h4><p>No software is 100% unbreakable. Code a browser or interpreter runs can always be read once decrypted. Keep secrets server-side in environment variables where possible.</p>
+    <h4>NO WARRANTY</h4><p>Provided “as is”. Keep safe backups of originals before encrypting.</p>
+   </div>
+  </section>
+
+  <div class="footer">
+   <svg class="shield-mark" style="font-size:1.35em;margin-right:.35em;vertical-align:-.2em" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><use href="#flexerShieldMark"></use></svg><b style="color:var(--primary)">FLEXER ENCRYPTION</b> — Encrypt everything. Fear nothing.<br>
+   AES-256-GCM · PBKDF2-SHA-256 · 600,000 iterations · 100% on-device<br>
+   <a href="#/about">About</a> • <a href="#/contact">Contact</a> • <a href="#/privacy">Privacy Policy</a> • <a href="#/terms">Terms of Service</a><br>
+   <a href="https://whatsapp.com/channel/0029Vb8jfdnHVvTeWMzO0o2u" target="_blank" rel="noopener">WhatsApp Channel</a> • <a href="https://t.me/DEV_FLEXER_x_OFFICIAL_CHANNEL" target="_blank" rel="noopener">Telegram Channel</a><br>
+   <div class="footer-credits"><span class="premium-tag">✦ PREMIUM ✦</span><span class="developer-credit">DEVELOPED BY <b>FLEXER</b></span></div>
+  </div>
+ </main>
+</div>
+<div class="toast-wrap" id="toasts"></div>
+
+<script>
+'use strict';
+/* ===== FLEXER ENCRYPTION — AES-256-GCM · PBKDF2-SHA-256 · 600,000 iterations ===== */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const enc=new TextEncoder(), dec=new TextDecoder();
+const MAGIC=new Uint8Array([0x46,0x4C,0x58,0x31]); // FLX1 mark (4 bytes)
+const ITER=600000, BLOCK=262144, MAXHIST=100, MAXMB_DEFAULT=64;
+const LS={get(k,d){try{const v=localStorage.getItem('flexer_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('flexer_'+k,JSON.stringify(v))}catch(e){}}};
+const ADMIN_DEFAULT_SALT=[176,203,231,47,199,71,25,31,119,116,143,198,243,42,165,148];
+const ADMIN_DEFAULT_HASH='60a1e9c92e9f703941a508870dcca975350deb741603979c9ebe5764c65f5bc9';
+function seedInitialAdmin(){if(LS.get('adminHash',null))return;LS.set('adminSalt',ADMIN_DEFAULT_SALT);LS.set('adminHash',ADMIN_DEFAULT_HASH)}
+let SETTINGS=Object.assign({wa:'https://whatsapp.com/channel/0029Vb8jfdnHVvTeWMzO0o2u',tg:'https://t.me/DEV_FLEXER_x_OFFICIAL_CHANNEL',brand:'FLEXER ENCRYPTION',maxMB:64,forceJoin:true,autoTimeout:30,bg:'particles'},LS.get('settings',{}));
+let historyLog=LS.get('history',[]);
+let vault=[];
+function saveSettings(){LS.set('settings',SETTINGS)}
+function fmtSize(b){if(b<1024)return b+' B';if(b<1048576)return (b/1024).toFixed(1)+' KB';return (b/1048576).toFixed(2)+' MB'}
+function toast(msg,sub='',err=false){const t=document.createElement('div');t.className='toast'+(err?' err':'');t.innerHTML='<svg class="shield-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><use href="#flexerShieldMark"></use></svg> <b></b>'+(sub?'<small></small>':'');t.querySelector('b').textContent=msg;if(sub)t.querySelector('small').textContent=sub;$('#toasts').appendChild(t);setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),450)},4200)}
+function logHist(op,detail,size,status){historyLog.unshift({time:Date.now(),op,detail,size,status});historyLog=historyLog.slice(0,MAXHIST);LS.set('history',historyLog)}
+function addVault(name,blob,kind){vault.unshift({name,blob,kind,size:blob.size,time:Date.now()})}
+function downloadBlob(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800)}
+function randBytes(n){const b=new Uint8Array(n);crypto.getRandomValues(b);return b}
+async function deriveKey(password,salt){
+ const km=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:ITER,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+/* FLX1 container: MAGIC(4) | salt(16) | baseIV(12) | blocks: len(4 BE)+ciphertext(GCM incl. 16B seal)
+   Payload inside encryption: JSON header line {name,type} \n + raw bytes — so renaming a sealed file still restores correctly. */
+async function encryptFile(data,password,origName,mime,onProg){
+ const salt=randBytes(16),baseIV=randBytes(12);
+ const key=await deriveKey(password,salt);
+ const header=enc.encode(JSON.stringify({name:origName,type:mime||''})+'\n');
+ const payload=new Uint8Array(header.length+data.byteLength);
+ payload.set(header,0);payload.set(new Uint8Array(data),header.length);
+ const parts=[MAGIC,salt,baseIV];
+ const nBlocks=Math.max(1,Math.ceil(payload.length/BLOCK));
+ for(let b=0;b<nBlocks;b++){
+  const chunk=payload.subarray(b*BLOCK,Math.min(payload.length,(b+1)*BLOCK));
+  const iv=new Uint8Array(baseIV);iv[11]^=(b&0xff);iv[10]^=((b>>8)&0xff);iv[9]^=((b>>16)&0xff);
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,chunk);
+  const len=new Uint8Array(4);new DataView(len.buffer).setUint32(0,ct.byteLength);
+  parts.push(len,new Uint8Array(ct));
+  if(onProg)onProg(Math.round((b+1)/nBlocks*90));
+ }
+ return new Blob(parts,{type:'application/octet-stream'});
+}
+function isFlexer(buf){if(buf.byteLength<36)return false;const h=new Uint8Array(buf.slice(0,8));return MAGIC.every((v,i)=>v===h[i])}
+async function decryptFile(buf,password,onProg){
+ if(!isFlexer(buf))throw new Error('This is not a FLEXER file (missing FLX1 mark).');
+ const salt=new Uint8Array(buf.slice(4,20)),baseIV=new Uint8Array(buf.slice(20,32));
+ const key=await deriveKey(password,salt);
+ const view=new DataView(buf);let off=32,b=0;const chunks=[];
+ const total=Math.max(1,Math.floor((buf.byteLength-32)/BLOCK));
+ while(off<buf.byteLength){
+  if(off+4>buf.byteLength)throw new Error('Corrupted file — truncated block header.');
+  const len=view.getUint32(off);off+=4;
+  if(len<=0||off+len>buf.byteLength)throw new Error('Corrupted file — block size out of range.');
+  const iv=new Uint8Array(baseIV);iv[11]^=(b&0xff);iv[10]^=((b>>8)&0xff);iv[9]^=((b>>16)&0xff);
+  let plain;
+  try{plain=await crypto.subtle.decrypt({name:'AES-GCM',iv},key,buf.slice(off,off+len))}
+  catch(e){throw new Error('Wrong password, or the file was tampered with — a block seal failed to verify.')}
+  chunks.push(new Uint8Array(plain));off+=len;b++;
+  if(onProg)onProg(Math.min(98,Math.round(b/total*95)));
+ }
+ const out=new Uint8Array(chunks.reduce((a,c)=>a+c.length,0));let p=0;
+ for(const c of chunks){out.set(c,p);p+=c.length}
+ const nl=out.indexOf(10);
+ if(nl<0)throw new Error('Corrupted payload.');
+ let meta={};try{meta=JSON.parse(dec.decode(out.slice(0,nl)))}catch(e){throw new Error('Corrupted payload header.')}
+ return {bytes:out.slice(nl+1),name:meta.name||'restored-file',type:meta.type||''};
+}
+function pwStrength(p){
+ let s=0;if(p.length>=8)s++;if(p.length>=12)s++;if(/[a-z]/.test(p)&&/[A-Z]/.test(p))s++;if(/\d/.test(p))s++;if(/[^A-Za-z0-9]/.test(p))s++;
+ return s;
+}
+function genPassword(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*';const b=randBytes(22);return [...b].map(x=>chars[x%chars.length]).join('')}
+function strengthUI(inputEl,msgEl){
+ const upd=()=>{const p=inputEl.value;
+  if(!p){msgEl.textContent='';msgEl.className='pw-msg';return}
+  if(p.length<12){msgEl.textContent='Too short: use at least 12 characters.';msgEl.className='pw-msg bad';return}
+  const s=pwStrength(p);
+  msgEl.textContent=s>=4?'Strong password — vault grade.':'Usable. Longer & mixed characters are stronger.';
+  msgEl.className='pw-msg '+(s>=4?'good':'');};
+ inputEl.addEventListener('input',upd);upd();
+}
+async function readZip(file){return JSZip.loadAsync(file)}
+async function zipEntries(zip){const out=[];zip.forEach((p,f)=>{if(!f.dir)out.push(p)});return out}
+async function zipToBlob(zip){return zip.generateAsync({type:'blob',compression:'DEFLATE'})}
+function extOf(name){const m=name.toLowerCase().match(/\.([a-z0-9]+)$/);return m?m[1]:''}
+function baseOf(name){return name.replace(/\.[^.]+$/,'')}
+const SECRET_RE=/(BOT_TOKEN|TOKEN|SECRET|PASSWORD|PASSWD|API_KEY|PRIVATE_KEY|TELEGRAM_TOKEN|DISCORD_TOKEN)\s*[:=]/i;
+function scanText(text){const hits=[];text.split(/\n/).forEach((line,i)=>{if(SECRET_RE.test(line)&&!/process\.env|os\.environ|getenv|env\(|config\(|\$\{/.test(line))hits.push({line:i+1})});return hits}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+
+/* ===== Background modes: Particles / Cyber grid / Calm (Settings) ===== */
+let bgMode=SETTINGS.bg||'particles';
+(function(){
+ const c=$('#bgCanvas'),x=c.getContext('2d');let W,H,pts=[];
+ function size(){W=c.width=innerWidth;H=c.height=innerHeight}
+ size();addEventListener('resize',size);
+ function seed(){pts=[];const N=bgMode==='particles'?Math.min(85,Math.floor(innerWidth/17)):0;
+  for(let i=0;i<N;i++)pts.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,vx:(Math.random()-.5)*.35,vy:(Math.random()-.5)*.35,r:Math.random()*1.7+.4,g:Math.random()})}
+ seed();
+ window.__setBg=function(m){bgMode=m;$('#gridLayer').style.display=(m==='grid')?'block':'none';seed()};
+ $('#gridLayer').style.display=(bgMode==='grid')?'block':'none';
+ (function tick(){
+  x.clearRect(0,0,W,H);
+  if(bgMode==='particles'){
+   for(const p of pts){p.x+=p.vx;p.y+=p.vy;if(p.x<0||p.x>W)p.vx*=-1;if(p.y<0||p.y>H)p.vy*=-1;
+    x.beginPath();x.arc(p.x,p.y,p.r,0,7);x.fillStyle=p.g>.55?'hsl(42 66% 64%/.7)':(p.g>.25?'hsl(266 92% 74%/.55)':'hsl(203 96% 65%/.5)');x.fill()}
+   for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){const a=pts[i],b=pts[j],dx=a.x-b.x,dy=a.y-b.y,d=dx*dx+dy*dy;
+    if(d<12500){x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.strokeStyle='hsl(42 66% 64%'+(0.13*(1-d/12500))+')';x.lineWidth=1;x.stroke()}}
+  }
+  requestAnimationFrame(tick);
+ })();
+})();
+
+/* ===== Navigation (Base44 sidebar structure) ===== */
+const NAV=[
+ ['Workspace',null],
+ ['dashboard','📊','Dashboard','#/dashboard'],
+ ['decrypt','🔓','Decryption Center','#/decrypt'],
+ ['history','🕘','History','#/history'],
+ ['downloads','📥','Download Center','#/downloads'],
+ ['Encryption',null],
+ ['encrypt/nodejs','📦','Node.js Encrypt','#/encrypt/nodejs'],
+ ['encrypt/html','🌐','HTML Encrypt','#/encrypt/html'],
+ ['encrypt/python','🐍','Python Encrypt','#/encrypt/python'],
+ ['encrypt/css','🎨','CSS Encrypt','#/encrypt/css'],
+ ['encrypt/json','🧩','JSON Encrypt','#/encrypt/json'],
+ ['encrypt/zip','🗜️','ZIP Encrypt','#/encrypt/zip'],
+ ['encrypt/txt','📄','TXT Encrypt','#/encrypt/txt'],
+ ['encrypt/multiple','🗂️','Multiple Files Encrypt','#/encrypt/multiple'],
+ ['encrypt/universal','🔐','Universal Encrypt','#/encrypt/universal'],
+ ['telegram-bot','🤖','Telegram Bot Protection','#/telegram-bot'],
+ ['FLEXER',null],
+ ['settings','⚙️','Settings','#/settings'],
+ ['admin','👑','Admin Panel','#/admin'],
+ ['about','ℹ️','About','#/about'],
+ ['contact','✉️','Contact','#/contact'],
+];
+$('#nav').innerHTML=NAV.map(n=>n[1]===null?'<div class="nav-sec">'+n[0]+'</div>':'<a class="nav-item" data-route="'+n[0]+'" href="'+n[3]+'"><span class="ni">'+n[1]+'</span>'+n[2]+'</a>').join('');
+const TOOLS=[
+ ['encrypt/nodejs','📦','Node.js Encrypt','.js files or a whole project. It still starts with node, once you set the key.'],
+ ['encrypt/html','🌐','HTML Encrypt','Scramble a page’s source, or lock the entire page behind a password.'],
+ ['encrypt/python','🐍','Python Encrypt','Seal .py files with a loader that decrypts them in memory at run time.'],
+ ['encrypt/css','🎨','CSS Encrypt','Minify, strip comments and disguise selector names without breaking styles.'],
+ ['encrypt/json','🧩','JSON Encrypt','Validate, format or minify, then encrypt the result.'],
+ ['encrypt/zip','🗜️','ZIP projects','Choose files inside an archive and encrypt them where they sit.'],
+ ['encrypt/txt','📄','Text','Write or drop a note. Get back text you can paste anywhere.'],
+ ['encrypt/multiple','🗂️','Multiple files','Encrypt or decrypt a queue in one pass and take it home as a ZIP.'],
+ ['encrypt/universal','🔐','Universal','Any format, any extension. Video, database, disk image, anything.'],
+ ['telegram-bot','🤖','Telegram bots','Find hard-coded bot tokens, move them out, and seal the source.'],
+];
+$('#toolCards').innerHTML=TOOLS.map(t=>'<a class="vault" href="#/'+t[0]+'"><div class="vic">'+t[1]+'</div><h3>'+t[2]+'</h3><p>'+t[3]+'</p><span class="go">Open vault →</span></a>').join('');
+const DECRYPTS=[
+ ['decrypt/universal','🔓','Universal Decryption','Any FLEXER-sealed file, restored to its original name and format.'],
+ ['decrypt/nodejs','📦','Node.js Decryption','Restore a protected Node.js project from its sealed backup.'],
+ ['decrypt/html','🌐','HTML Decryption','Restore sealed HTML pages behind their password.'],
+ ['decrypt/python','🐍','Python Decryption','Restore sealed Python files and projects.'],
+ ['decrypt/zip','🗜️','ZIP projects Decryption','Restore every sealed file inside a project archive.'],
+ ['decrypt/css','🎨','CSS Decryption','Restore sealed stylesheets.'],
+ ['decrypt/json','🧩','JSON Decryption','Restore sealed JSON data.'],
+ ['decrypt/txt','📄','Text Decryption','Restore sealed text notes.'],
+];
+$('#decryptCards').innerHTML=DECRYPTS.map(t=>'<a class="vault" href="#/'+t[0]+'"><div class="vic">'+t[1]+'</div><h3>'+t[2]+'</h3><p>'+t[3]+'</p><span class="go">Restore →</span></a>').join('');
+
+const CRUMBS={'':'Dashboard','home':'Home','dashboard':'Dashboard','history':'History','downloads':'Download Center','settings':'Settings','admin':'Admin Panel','about':'About','contact':'Contact','privacy':'Privacy Policy','terms':'Terms of Service','decrypt':'Decryption Center','telegram-bot':'Telegram Bot Protection'};
+function route(){
+ let h=(location.hash||'#/').replace(/^#\//,'').replace(/\/$/,'');
+ const known=['home','dashboard','history','downloads','settings','admin','about','contact','privacy','terms'];
+ const toolPage=document.querySelector('.page[data-page="tool"]');
+ $$('.nav-item').forEach(a=>a.classList.toggle('active',a.dataset.route===h||(h.startsWith('decrypt/')&&a.dataset.route==='decrypt')));
+ $('#sidebar').classList.remove('open');
+ const showOnly=el=>{$$('.page').forEach(p=>p.classList.toggle('on',p===el))};
+ if(h===''||h==='home'){showOnly(document.querySelector('.page[data-page="home"]'));$('#crumbNow').textContent='Home';renderHomeStats()}
+ else if(h==='decrypt'){showOnly(document.querySelector('.page[data-page="decrypt-center"]'));$('#crumbNow').textContent='Decryption Center'}
+ else if(h.startsWith('encrypt/')||h.startsWith('decrypt/')||h==='telegram-bot'){showOnly(toolPage);renderTool(h)}
+ else if(known.includes(h)){showOnly(document.querySelector('.page[data-page="'+h+'"]'));$('#crumbNow').textContent=CRUMBS[h]||h;
+  if(h==='dashboard')renderDashboard(); if(h==='history')renderHistory(); if(h==='downloads')renderDownloads();
+  if(h==='settings')renderSettings(); if(h==='admin')renderAdmin();}
+ else{showOnly(document.querySelector('.page[data-page="home"]'))}
+ window.scrollTo({top:0,behavior:'smooth'});
+}
+addEventListener('hashchange',route);
+$('#menuBtn').onclick=()=>$('#sidebar').classList.toggle('open');
+</script>
+
+<script>
+/* ============ Tool definitions & renderer ============ */
+const TOOLDEF={
+ 'encrypt/nodejs':{icon:'📦',title:'Node.js Encrypt',kick:'ENCRYPTION WORKSPACE',desc:'Seal .js files or a whole Node.js project ZIP. Node output is an encrypted backup — restore it in the Decryption Center before running. Archive paths are preserved.',mode:'project',multi:true,accept:'.js,.cjs,.mjs,.zip',lang:'node'},
+ 'encrypt/python':{icon:'🐍',title:'Python Encrypt',kick:'ENCRYPTION WORKSPACE',desc:'Seal .py files or a whole Python project ZIP. Python output is an encrypted backup — restore it in the Decryption Center before running. Archive paths are preserved.',mode:'project',multi:true,accept:'.py,.zip',lang:'python'},
+ 'encrypt/html':{icon:'🌐',title:'HTML Encrypt',kick:'ENCRYPTION WORKSPACE',desc:'Seal an HTML page behind a password. Honest note: code a browser executes is visible once decrypted — the encrypted file must be decrypted before use.',mode:'html',multi:false,accept:'.html,.htm'},
+ 'encrypt/css':{icon:'🎨',title:'CSS Encrypt',kick:'ENCRYPTION WORKSPACE',desc:'Minify stylesheets, then seal them. Decrypt before use — a browser cannot render an encrypted stylesheet directly.',mode:'css',multi:true,accept:'.css'},
+ 'encrypt/json':{icon:'🧩',title:'JSON Encrypt',kick:'ENCRYPTION WORKSPACE',desc:'Validate JSON, choose formatting, then seal the result. Total upload up to 64 MiB.',mode:'json',multi:true,accept:'.json'},
+ 'encrypt/zip':{icon:'🗜️',title:'ZIP Encrypt',kick:'ENCRYPTION WORKSPACE',desc:'Choose files inside a project archive and encrypt them where they sit. Paths are preserved; restore in the Decryption Center before running.',mode:'zip',multi:false,accept:'.zip'},
+ 'encrypt/txt':{icon:'📄',title:'TXT Encrypt',kick:'ENCRYPTION WORKSPACE',desc:'Write or drop a note and seal it. Total upload up to 64 MiB.',mode:'txt',multi:false,accept:'.txt,.md'},
+ 'encrypt/multiple':{icon:'🗂️',title:'Multiple Files Encrypt',kick:'ENCRYPTION WORKSPACE',desc:'Encrypt a queue of files in one pass and take the sealed results home as a ZIP.',mode:'multiple',multi:true,accept:'*/*'},
+ 'encrypt/universal':{icon:'🔐',title:'Universal Encrypt',kick:'ENCRYPTION WORKSPACE',desc:'Any format, any extension — video, database, disk image, anything. Total upload up to 64 MiB.',mode:'universal',multi:true,accept:'*/*'},
+ 'decrypt/universal':{icon:'🔓',title:'Universal Decryption',kick:'DECRYPTION CENTER',desc:'Restore any FLEXER-sealed file to its original name and format. Only FLEXER files are supported — other encrypted formats aren’t.',mode:'decrypt',multi:true,accept:'*/*'},
+ 'decrypt/nodejs':{icon:'📦',title:'Node.js Decryption',kick:'DECRYPTION CENTER',desc:'Restore a protected Node.js project from its sealed backup. Archive paths are preserved.',mode:'decrypt',multi:true,accept:'.zip,.flexer,*/*'},
+ 'decrypt/html':{icon:'🌐',title:'HTML Decryption',kick:'DECRYPTION CENTER',desc:'Restore sealed HTML pages behind their password.',mode:'decrypt',multi:true,accept:'.html,.flexer,*/*'},
+ 'decrypt/python':{icon:'🐍',title:'Python Decryption',kick:'DECRYPTION CENTER',desc:'Restore sealed Python files and projects.',mode:'decrypt',multi:true,accept:'.zip,.flexer,*/*'},
+ 'decrypt/zip':{icon:'🗜️',title:'ZIP projects Decryption',kick:'DECRYPTION CENTER',desc:'Restore every sealed file inside a project archive.',mode:'decryptzip',multi:false,accept:'.zip'},
+ 'decrypt/css':{icon:'🎨',title:'CSS Decryption',kick:'DECRYPTION CENTER',desc:'Restore sealed stylesheets.',mode:'decrypt',multi:true,accept:'.css,.flexer,*/*'},
+ 'decrypt/json':{icon:'🧩',title:'JSON Decryption',kick:'DECRYPTION CENTER',desc:'Restore sealed JSON data.',mode:'decrypt',multi:true,accept:'.json,.flexer,*/*'},
+ 'decrypt/txt':{icon:'📄',title:'Text Decryption',kick:'DECRYPTION CENTER',desc:'Restore sealed text notes.',mode:'decrypt',multi:true,accept:'.txt,.flexer,*/*'},
+};
+let toolState={files:[],route:'',outputs:[]};
+function toolHTML(def,isDecrypt){
+ const chips = def.mode==='project'
+  ? '<label class="chk"><input type="checkbox" id="tExcludeSecrets" checked><span>Exclude secret configs (.env, token files)<small>Detected secrets stay untouched in the backup — move real tokens to environment variables.</small></span></label>'
+  : def.mode==='zip'
+  ? '<label class="chk"><input type="checkbox" id="tExcludeSecrets"><span>Exclude secret config files<small>.env and token files stay readable & untouched.</small></span></label><label class="chk"><input type="checkbox" id="tOnlyCode" checked><span>Encrypt code/text files only<small>Binaries (images, fonts…) are copied as-is.</small></span></label>'
+  : def.mode==='html'
+  ? '<label class="chk"><input type="checkbox" id="tMinify" checked><span>Minify HTML + CSS<small>Whitespace & comment cleanup before sealing.</small></span></label>'
+  : def.mode==='json'
+  ? '<label class="chk"><input type="radio" name="jfmt" id="jPreserve" checked><span>Preserve original formatting<small>Seal the file exactly as uploaded.</small></span></label><label class="chk"><input type="radio" name="jfmt" id="jPretty"><span>Pretty print<small>Re-format with 2-space indentation.</small></span></label><label class="chk"><input type="radio" name="jfmt" id="jMinify"><span>Minify<small>Smallest possible JSON text.</small></span></label>'
+  : def.mode==='txt'
+  ? '<div class="field"><label>YOUR NOTE</label><textarea class="input" id="tText" rows="4" placeholder="Type or paste text here — or drop a .txt file above"></textarea></div>'
+  : '';
+ return '<p class="sub">'+escapeHtml(def.desc)+'</p>'
+ +'<div class="drop" id="tDrop"><div class="dic">'+def.icon+'</div><b>Drop files here or tap to browse</b><span>'+(def.multi?'Multiple files accepted':'Single file')+' • Up to '+SETTINGS.maxMB+' MiB total • Files never leave your browser</span></div>'
+ +'<input type="file" id="tInput" '+(def.multi?'multiple':'')+' accept="'+def.accept+'" style="display:none">'
+ +'<div class="filelist" id="tFiles"></div><div style="height:14px"></div>'+chips
+ +'<div class="two"><div class="field"><label>'+(isDecrypt?'DECRYPTION PASSWORD':'ENCRYPTION PASSWORD')+'</label><input type="password" class="input" id="tPass" placeholder="'+(isDecrypt?'Password used to create the file':'Strong password — this is your only key')+'" autocomplete="new-password"><div class="pw-msg" id="tStr"></div></div>'
+ +'<div class="field"><label>'+(isDecrypt?'CONFIRM (for safety)':'CONFIRM PASSWORD')+'</label><input type="password" class="input" id="tPass2" placeholder="Repeat password" autocomplete="new-password"></div></div>'
+ +(isDecrypt?'':'<div class="field"><label>OUTPUT FILENAME (OPTIONAL)</label><input class="input" id="tOutName" placeholder="Custom name — extension added automatically"></div>')
+ +'<div class="progress" id="tProg"><i></i></div><div class="prog-txt" id="tProgTxt"></div>'
+ +'<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:6px"><button class="btn '+(isDecrypt?'btn-violet':'btn-gold')+'" id="tRun">'+(isDecrypt?'🔓 DECRYPT & RESTORE':'🔐 ENCRYPT NOW')+'</button><button class="btn btn-ghost" id="tClear">Clear</button>'
+ +(isDecrypt?'':'<button class="btn btn-ghost" id="tGen">🎲 Generate password</button>')+'</div>'
+ +'<div class="log" id="tLog" style="display:none"></div>'
+ +'<div class="outbox" id="tOut"><h4>✅ Done</h4><p id="tOutTxt"></p><div class="row"><button class="btn btn-gold" id="tDl" style="padding:12px 20px">⬇️ Download</button><button class="btn btn-ghost" id="tDlZip" style="padding:12px 20px">📦 Download All as ZIP</button></div></div>'
+ +'<div id="tPreview"></div>'
+ +'<div class="protect"><span class="pic"><svg class="shield-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><use href="#flexerShieldMark"></use></svg></span><div><b>On-device protection</b><br>AES-256-GCM · PBKDF2-SHA-256 · 600,000 iterations. Files and passwords stay in your browser. Lost passwords cannot be reset.</div></div>';
+}
+function renderTool(routeKey){
+ if(routeKey==='telegram-bot'){renderBot();$('#crumbNow').textContent='Telegram Bot Protection';return}
+ const def=TOOLDEF[routeKey];if(!def)return;
+ const isDecrypt=routeKey.startsWith('decrypt/');
+ $('#toolKick').textContent=def.kick;
+ $('#toolTitle').textContent=def.icon+' '+def.title;
+ $('#toolDesc').textContent=def.desc;
+ $('#crumbNow').textContent=def.title;
+ toolState={files:[],route:routeKey,outputs:[]};
+ $('#toolPanel').innerHTML=toolHTML(def,isDecrypt);
+ const drop=$('#tDrop'),input=$('#tInput');
+ drop.onclick=()=>input.click();
+ ['dragenter','dragover'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('over')}));
+ ['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('over')}));
+ drop.addEventListener('drop',ev=>{ev.preventDefault();addToolFiles([...ev.dataTransfer.files],def)});
+ input.onchange=()=>{addToolFiles([...input.files],def);input.value=''};
+ if(!isDecrypt)strengthUI($('#tPass'),$('#tStr'));
+ const gen=$('#tGen');if(gen)gen.onclick=()=>{const p=genPassword();$('#tPass').value=p;$('#tPass2').value=p;$('#tPass').dispatchEvent(new Event('input'));toast('Password generated','Copy it somewhere safe — it cannot be recovered')};
+ $('#tClear').onclick=()=>renderTool(routeKey);
+ $('#tRun').onclick=()=>runTool(def,isDecrypt);
+}
+function addToolFiles(list,def){
+ const max=SETTINGS.maxMB*1048576;
+ let total=toolState.files.reduce((a,f)=>a+f.size,0),added=0;
+ for(const f of list){
+  if(total+f.size>max){toast('Upload limit reached',f.name+' would exceed '+SETTINGS.maxMB+' MiB total',true);continue}
+  toolState.files.push(f);total+=f.size;added++;
+ }
+ renderToolFiles();
+ if(added)toast(added+' file(s) loaded','Ready in the vault');
+}
+function renderToolFiles(){
+ const box=$('#tFiles');if(!box)return;
+ box.innerHTML=toolState.files.map((f,i)=>'<div class="filerow"><span>📄</span><span class="fn">'+escapeHtml(f.name)+'</span><span class="fs">'+fmtSize(f.size)+'</span><button class="fx" data-i="'+i+'" aria-label="Remove">✕</button></div>').join('');
+ box.querySelectorAll('.fx').forEach(b=>b.onclick=()=>{toolState.files.splice(+b.dataset.i,1);renderToolFiles()});
+}
+function tlog(msg,cls=''){const l=$('#tLog');if(!l)return;l.style.display='block';const d=document.createElement('div');if(cls)d.className=cls;d.textContent=msg;l.appendChild(d);l.scrollTop=l.scrollHeight}
+function setProg(pct,txt){const b=$('#tProg');if(!b)return;b.classList.add('on');const i=b.querySelector('i'),t=$('#tProgTxt');i.style.width=pct+'%';if(txt)t.textContent=txt}
+function minifyCSS(css){return css.replace(/\/\*[\s\S]*?\*\//g,'').replace(/\s+/g,' ').replace(/\s*([{}:;,>~+])\s*/g,'$1').replace(/;}/g,'}').trim()}
+function minifyHTML(html){return html.replace(/<!--[\s\S]*?-->/g,'').replace(/>\s+</g,'><').replace(/\s{2,}/g,' ').trim()}
+
+/* Runtime loaders — FLX1 format (600K PBKDF2), decrypt in memory, env password */
+const NODE_LOADER=[
+"// FLEXER runtime loader — decrypts FLX1 sources in memory at startup.",
+"// Run with FLEXER_PASSWORD set in your environment. Node built-ins only.",
+"const fs=require('fs'),crypto=require('crypto'),Module=require('module');",
+"const MAGIC=Buffer.from('FLX1');const BLOCK=262144;",
+"function decryptBuf(buf,password){",
+" if(buf.length<36||!buf.subarray(0,4).equals(MAGIC))throw new Error('Not a FLEXER file');",
+" const salt=buf.subarray(4,20),baseIV=buf.subarray(20,32);",
+" const key=crypto.pbkdf2Sync(password,salt,600000,32,'sha256');",
+" const out=[];let off=32,b=0;",
+" while(off<buf.length){const len=buf.readUInt32BE(off);off+=4;",
+"  const iv=Buffer.from(baseIV);iv[11]^=(b&255);iv[10]^=((b>>8)&255);iv[9]^=((b>>16)&255);",
+"  const ct=buf.subarray(off,off+len);off+=len;b++;",
+"  const d=crypto.createDecipheriv('aes-256-gcm',key,iv);d.setAuthTag(ct.subarray(ct.length-16));",
+"  out.push(d.update(ct.subarray(0,ct.length-16)),d.final());}",
+" const payload=Buffer.concat(out);const nl=payload.indexOf(10);",
+" return payload.subarray(nl+1);}",
+"const password=process.env.FLEXER_PASSWORD;",
+"if(!password){console.error('[FLEXER] Set FLEXER_PASSWORD env to run the protected project.');process.exit(1)}",
+"const origLoad=Module._extensions['.js'];",
+"Module._extensions['.js']=function(mod,filename){",
+" const raw=fs.readFileSync(filename);",
+" if(raw.length>36&&raw.subarray(0,4).equals(MAGIC))return mod._compile(decryptBuf(raw,password).toString('utf8'),filename);",
+" return origLoad(mod,filename);};",
+""].join('\n');
+const PY_LOADER=[
+"# FLEXER runtime loader for protected Python projects (FLX1, PBKDF2 600K).",
+"# Set FLEXER_PASSWORD in your environment. Requires: pip install cryptography",
+"import os,struct,hashlib,importlib.abc,importlib.machinery",
+"from cryptography.hazmat.primitives.ciphers.aead import AESGCM",
+"MAGIC=b'FLX1'",
+"def _decrypt(data,password):",
+" salt,base=data[4:20],data[20:32]",
+" key=hashlib.pbkdf2_hmac('sha256',password.encode(),salt,600000,32)",
+" out=[];off=32;b=0",
+" while off<len(data):",
+"  ln=struct.unpack('>I',data[off:off+4])[0];off+=4",
+"  iv=bytearray(base);iv[11]^=(b&255);iv[10]^=((b>>8)&255);iv[9]^=((b>>16)&255)",
+"  out.append(AESGCM(key).decrypt(bytes(iv),data[off:off+ln],None));off+=ln;b+=1",
+" payload=b''.join(out)",
+" return payload[payload.index(b'\\n')+1:]",
+"class FlexerLoader(importlib.abc.SourceLoader):",
+" def get_data(self,path):",
+"  raw=super().get_data(path)",
+"  return _decrypt(raw,os.environ['FLEXER_PASSWORD']) if raw[:4]==MAGIC else raw",
+"class FlexerFinder(importlib.machinery.PathFinder):",
+" @classmethod",
+" def find_spec(cls,fullname,path=None,target=None):",
+"  spec=super().find_spec(fullname,path=None,target=target)",
+"  if spec and spec.loader and isinstance(spec.loader,importlib.machinery.SourceFileLoader):",
+"   spec.loader=FlexerLoader(spec.loader)",
+"  return spec",
+"import sys",
+"sys.meta_path.insert(0,FlexerFinder)",
+""].join('\n');
+
+/* ============ Processing engine ============ */
+async function sealBytes(data,pass,origName,mime,onProg){return encryptFile(data,pass,origName,mime,onProg)}
+async function runTool(def,isDecrypt){
+ const files=toolState.files.slice();
+ const pass=($('#tPass')||{}).value||'', pass2=($('#tPass2')||{}).value||'';
+ const log=$('#tLog');if(log){log.innerHTML='';log.style.display='none'}
+ const txtMode=def.mode==='txt';
+ const hasText=txtMode&&($('#tText')&&$('#tText').value.trim().length);
+ if(!files.length&&!hasText){toast('No files selected','Drop or browse files first',true);return}
+ if(!pass){toast('Password required','Your password is the only key — never stored',true);return}
+ if(!isDecrypt&&pass.length<12){toast('Password too short','Use at least 12 characters',true);return}
+ if(isDecrypt&&pass.length<1){toast('Password required','Enter the password used to create the file',true);return}
+ if(pass!==pass2){toast('Passwords do not match','Please re-type carefully',true);return}
+ const btn=$('#tRun');btn.disabled=true;btn.textContent='⏳ WORKING…';
+ const custom=($('#tOutName')?$('#tOutName').value.trim():'');
+ const outputs=[];let ok=0,fail=0;
+ tlog('FLEXER vault opened — '+(isDecrypt?'decryption':'encryption')+' started','dim');
+ try{
+  if(isDecrypt&&def.mode!=='decryptzip'){
+   for(let i=0;i<files.length;i++){
+    const f=files[i];setProg(Math.round(i/files.length*80),'Decrypting '+f.name+'…');
+    try{
+     const buf=await f.arrayBuffer();
+     if(!isFlexer(buf))throw new Error('Not a FLEXER file (missing FLX1 mark). Universal decryption supports FLEXER files only.');
+     const r=await decryptFile(buf,pass,p=>setProg(Math.round(i/files.length*80+p/files.length*0.8),'Decrypting '+f.name+'…'));
+     const blob=new Blob([r.bytes],{type:r.type||'application/octet-stream'});
+     outputs.push({name:r.name,blob});addVault(r.name,blob,'decrypt');
+     logHist('decrypt','file',f.size,'OK');ok++;tlog('✓ Restored '+r.name+' ('+fmtSize(r.bytes.byteLength)+')');
+    }catch(e){fail++;logHist('decrypt','file',f.size,'FAILED');tlog('✗ '+f.name+' — '+e.message,'err')}
+   }
+  }else if(isDecrypt&&def.mode==='decryptzip'){
+   const f=files[0];setProg(10,'Opening archive…');
+   const src=await readZip(f);const entries=await zipEntries(src);
+   const zip=new JSZip();let restored=0,skipped=0;
+   tlog('📦 '+entries.length+' files found','dim');
+   for(let i=0;i<entries.length;i++){
+    const p=entries[i];setProg(Math.round(i/entries.length*90),'Processing '+p+'…');
+    const data=await src.file(p).async('arraybuffer');
+    if(isFlexer(data)){
+     try{const r=await decryptFile(data,pass);zip.file(p.replace(/\.flexer$/i,'')||r.name,r.bytes);restored++;tlog('✓ Restored '+p)}
+     catch(e){zip.file(p,data);skipped++;tlog('✗ '+p+' — '+e.message,'err')}
+    }else{zip.file(p,data);skipped++}
+   }
+   setProg(97,'Packaging ZIP…');
+   const blob=await zipToBlob(zip);
+   const name=(custom||baseOf(f.name)+'-restored')+'.zip';
+   outputs.push({name,blob});addVault(name,blob,'decrypt');ok=restored;fail=skipped;
+   logHist('decrypt-zip','project',blob.size,restored?'OK':'FAILED');
+  }else if(def.mode==='project'){
+   const isNode=def.lang==='node';
+   const excludeSecrets=$('#tExcludeSecrets')?$('#tExcludeSecrets').checked:true;
+   const secrets=[];const zip=new JSZip();let sealed=0;
+   async function processEntry(path,data){
+    const isCode=isNode?/\.(js|cjs|mjs)$/i.test(path):/\.py$/i.test(path);
+    const isEnv=/\.env/i.test(path)||/secret|token|credential/i.test(path);
+    if(!isCode&&!isEnv){zip.file(path,data);return}
+    let text='';try{text=dec.decode(data)}catch(e){}
+    scanText(text).forEach(h=>secrets.push({file:path,line:h.line}));
+    if(isEnv&&excludeSecrets){zip.file(path,data);tlog('🔐 Excluded secret config: '+path,'warn');return}
+    if(isCode){
+     const encd=await sealBytes(data,pass,path,'text/plain');
+     zip.file(path+'.flexer',encd);sealed++;tlog('✓ Sealed '+path);
+    }else zip.file(path,data);
+   }
+   for(let i=0;i<files.length;i++){
+    const f=files[i];setProg(Math.round(i/files.length*85),'Processing '+f.name+'…');
+    if(extOf(f.name)==='zip'){
+     const src=await readZip(f);const entries=await zipEntries(src);
+     tlog('📦 Scanning ZIP: '+entries.length+' files','dim');
+     for(const p of entries)await processEntry(p,await src.file(p).async('arraybuffer'));
+    }else{
+     await processEntry(f.name,await f.arrayBuffer());
+    }
+   }
+   if(isNode){zip.file('flexer-loader.cjs',NODE_LOADER);zip.file('FLEXER-README.txt','FLEXER ENCRYPTION — Protected Node.js project\n\nSources ending in .flexer are FLX1 sealed backups (AES-256-GCM, PBKDF2 600K).\nTo run: restore with the Decryption Center first, OR set FLEXER_PASSWORD and require flexer-loader.cjs before your entry file.\nKeep tokens in environment variables — never commit real secrets.\n')}
+   else{zip.file('flexer_loader.py',PY_LOADER);zip.file('FLEXER-README.txt','FLEXER ENCRYPTION — Protected Python project\n\nSources ending in .flexer are FLX1 sealed backups (AES-256-GCM, PBKDF2 600K).\nTo run: restore with the Decryption Center first, OR pip install cryptography, set FLEXER_PASSWORD, and import flexer_loader first.\nKeep tokens in environment variables.\n')}
+   tlog('🧩 Runtime loader included');
+   if(secrets.length)tlog('⚠ Secret patterns in: '+[...new Set(secrets.map(s=>s.file))].join(', ')+' — move values to environment variables!','warn');
+   setProg(94,'Packaging ZIP…');
+   const blob=await zipToBlob(zip);
+   const name=(custom||'flexer-'+(isNode?'nodejs':'python')+'-protected')+'.zip';
+   outputs.push({name,blob});addVault(name,blob,'encrypt');ok=sealed||1;
+   logHist('project-zip','project',blob.size,'OK');
+  }else if(def.mode==='zip'){
+   const f=files[0];setProg(10,'Opening archive…');
+   const src=await readZip(f);const entries=await zipEntries(src);
+   const excludeSecrets=$('#tExcludeSecrets')?$('#tExcludeSecrets').checked:false;
+   const onlyCode=$('#tOnlyCode')?$('#tOnlyCode').checked:true;
+   const zip=new JSZip();const secrets=[];
+   tlog('📦 '+entries.length+' files found — recursive scan','dim');
+   for(let i=0;i<entries.length;i++){
+    const p=entries[i];setProg(Math.round(i/entries.length*90),'Processing '+p+'…');
+    const data=await src.file(p).async('arraybuffer');
+    const isText=/\.(js|cjs|mjs|py|html?|css|json|txt|md|yml|yaml|toml|ini|xml|sh)$/i.test(p)||/\.env/i.test(p);
+    const isSecret=/\.env/i.test(p)||/secret|token|credential/i.test(p);
+    if(isSecret&&excludeSecrets){zip.file(p,data);tlog('🔐 Excluded: '+p,'warn');continue}
+    if(!isText&&onlyCode){zip.file(p,data);continue}
+    if(isText){try{scanText(dec.decode(data)).forEach(()=>secrets.push(p))}catch(e){}}
+    zip.file(p+'.flexer',await sealBytes(data,pass,p,''));
+    ok++;
+   }
+   if(secrets.length)tlog('⚠ Secrets detected in: '+[...new Set(secrets)].join(', '),'warn');
+   setProg(96,'Sealing archive…');
+   const blob=await zipToBlob(zip);
+   const name=(custom||baseOf(f.name)+'-flexer-protected')+'.zip';
+   outputs.push({name,blob});addVault(name,blob,'encrypt');
+   logHist('zip','project',blob.size,'OK');
+  }else if(def.mode==='html'){
+   const f=files[0];setProg(20,'Reading HTML…');
+   const origText=dec.decode(await f.arrayBuffer());
+   let html=origText;
+   html=html.replace(/<style([^>]*)>([\s\S]*?)<\/style>/gi,(m,attrs,css)=>'<style'+attrs+'>'+minifyCSS(css)+'<\/style>');
+   if($('#tMinify')&&$('#tMinify').checked)html=minifyHTML(html);
+   setProg(60,'Sealing protected HTML…');
+   const encd=await sealBytes(enc.encode(html),pass,f.name,'text/html');
+   const name=(custom||baseOf(f.name)+'-protected')+'.html.flexer';
+   const blob=new Blob([encd],{type:'application/octet-stream'});
+   outputs.push({name,blob});addVault(name,blob,'encrypt');ok++;
+   logHist('encrypt','html',f.size,'OK');
+   tlog('✓ Protected HTML sealed ('+fmtSize(html.length)+' prepared vs '+fmtSize(origText.length)+' original)');
+   const pv=$('#tPreview');
+   pv.innerHTML='<h3 style="font-family:var(--font-h);margin:22px 0 12px;font-size:16px">👀 ORIGINAL vs PREPARED</h3><div class="compare"><div><div class="badge" style="margin-bottom:8px">ORIGINAL ('+fmtSize(origText.length)+')</div><pre class="code">'+escapeHtml(origText.slice(0,1600))+'</pre></div><div><div class="badge ok" style="margin-bottom:8px">PREPARED → SEALED ('+fmtSize(html.length)+')</div><pre class="code">'+escapeHtml(html.slice(0,1600))+'</pre></div></div><div class="note purple"><b>Honest note:</b> browser-executed/rendered source is visible once decrypted — the encrypted file must be decrypted before use. Nothing is 100% unbreakable.</div>';
+  }else if(def.mode==='css'){
+   for(let i=0;i<files.length;i++){
+    const f=files[i];setProg(Math.round(i/files.length*80),'Minifying '+f.name+'…');
+    const css=minifyCSS(dec.decode(await f.arrayBuffer()));
+    const encd=await sealBytes(enc.encode(css),pass,f.name,'text/css');
+    const name=(custom&&files.length===1?custom:baseOf(f.name)+'-protected')+'.css.flexer';
+    const blob=new Blob([encd]);outputs.push({name,blob});addVault(name,blob,'encrypt');ok++;
+    logHist('encrypt','css',f.size,'OK');tlog('✓ Sealed '+f.name);
+   }
+  }else if(def.mode==='json'){
+   for(let i=0;i<files.length;i++){
+    const f=files[i];setProg(Math.round(i/files.length*80),'Processing '+f.name+'…');
+    const raw=dec.decode(await f.arrayBuffer());
+    let text=raw;
+    if($('#jPretty')&&$('#jPretty').checked){try{text=JSON.stringify(JSON.parse(raw),null,2)}catch(e){fail++;tlog('✗ '+f.name+' — invalid JSON','err');logHist('encrypt','json',f.size,'FAILED');continue}}
+    else if($('#jMinify')&&$('#jMinify').checked){try{text=JSON.stringify(JSON.parse(raw))}catch(e){fail++;tlog('✗ '+f.name+' — invalid JSON','err');logHist('encrypt','json',f.size,'FAILED');continue}}
+    const encd=await sealBytes(enc.encode(text),pass,f.name,'application/json');
+    const name=(custom&&files.length===1?custom:baseOf(f.name))+(($('#jPretty')&&$('#jPretty').checked)?'.pretty.json.flexer':'.flexer');
+    const blob=new Blob([encd]);outputs.push({name,blob});addVault(name,blob,'encrypt');ok++;
+    logHist('encrypt','json',f.size,'OK');tlog('✓ Sealed '+f.name);
+   }
+  }else if(def.mode==='txt'){
+   let text='',origName='note.txt';
+   if(files.length){text=dec.decode(await files[0].arrayBuffer());origName=files[0].name}
+   else{text=$('#tText').value;origName='note.txt'}
+   setProg(50,'Sealing text…');
+   const encd=await sealBytes(enc.encode(text),pass,origName,'text/plain');
+   const name=(custom||baseOf(origName)+'-protected')+'.txt.flexer';
+   const blob=new Blob([encd]);outputs.push({name,blob});addVault(name,blob,'encrypt');ok++;
+   logHist('encrypt','txt',encd.size,'OK');tlog('✓ Sealed '+origName+' → '+name);
+  }else{
+   for(let i=0;i<files.length;i++){
+    const f=files[i];setProg(Math.round(i/files.length*80),'Sealing '+f.name+'…');
+    const data=await f.arrayBuffer();
+    const encd=await sealBytes(data,pass,f.name,f.type);
+    const name=(custom&&files.length===1?custom:f.name)+'.flexer';
+    const blob=new Blob([encd]);outputs.push({name,blob});addVault(name,blob,'encrypt');ok++;
+    logHist('encrypt',extOf(f.name)||'file',f.size,'OK');
+    tlog('✓ Sealed '+f.name+' → '+name);
+   }
+  }
+ }catch(e){tlog('✗ Error: '+e.message,'err');console.error(e)}
+ setProg(100,'Done');
+ toolState.outputs=outputs;
+ const out=$('#tOut');
+ if(outputs.length){
+  out.classList.add('on');
+  $('#tOutTxt').textContent=outputs.length+' file(s) ready • '+ok+' succeeded'+(fail?' • '+fail+' failed':'')+'. Download them now — the vault clears when you close the tab.';
+  $('#tDl').onclick=()=>{outputs.forEach((o,idx)=>setTimeout(()=>downloadBlob(o.blob,o.name),idx*350));toast('Download started',outputs[0].name)};
+  $('#tDlZip').onclick=async()=>{const z=new JSZip();outputs.forEach(o=>z.file(o.name,o.blob));downloadBlob(await zipToBlob(z),'flexer-outputs.zip');toast('ZIP downloaded','flexer-outputs.zip')};
+  toast(isDecrypt?'🔓 Files restored':'🔐 Vault sealed',outputs.length+' file(s) ready');
+ }else toast('Nothing was produced','Check the log above for details',true);
+ btn.disabled=false;btn.textContent=isDecrypt?'🔓 DECRYPT & RESTORE':'🔐 ENCRYPT NOW';
+ renderDownloads();
+}
+
+/* ============ Telegram Bot Protection ============ */
+function renderBot(){
+ const p=$('#toolPanel');
+ $('#toolKick').textContent='ENCRYPTION WORKSPACE';
+ $('#toolTitle').textContent='🤖 Telegram Bot Protection';
+ $('#toolDesc').textContent='Find hard-coded bot tokens, move them out, and seal the source. Output is an encrypted backup — restore in the Decryption Center before running.';
+ p.innerHTML='<p class="sub">Upload your Telegram bot project ZIP. FLEXER scans every file locally, flags <span class="kbd">BOT_TOKEN</span> patterns by name and line only (never the value), seals code with AES-256-GCM, and returns a protected ZIP. Store tokens in environment variables.</p>'
+ +'<div class="drop" id="bDrop"><div class="dic">🤖</div><b>Drop bot ZIP here or tap to browse</b><span>.zip project • scanned locally • max '+SETTINGS.maxMB+' MiB</span></div>'
+ +'<input type="file" id="bInput" accept=".zip" style="display:none"><div class="filelist" id="bFiles"></div><div style="height:12px"></div>'
+ +'<label class="chk"><input type="checkbox" id="bExclude" checked><span>Exclude secret configs from sealing<small>.env / token files are copied untouched — keep real tokens only in environment variables.</small></span></label>'
+ +'<label class="chk"><input type="checkbox" id="bLoader" checked><span>Include Node runtime loader<small>Decrypts protected bot code in memory at startup (set FLEXER_PASSWORD).</small></span></label>'
+ +'<div class="field" style="margin-top:12px"><label>BOT PROTECTION PASSWORD</label><input type="password" class="input" id="bPass" placeholder="Password for this bot project (12+ characters)" autocomplete="new-password"><div class="pw-msg" id="bStr"></div></div>'
+ +'<div class="progress" id="bProg"><i></i></div><div class="prog-txt" id="bProgTxt"></div>'
+ +'<button class="btn btn-gold" id="bRun">🤖 SCAN & PROTECT BOT</button>'
+ +'<div class="log" id="bLog" style="display:none"></div>'
+ +'<div class="outbox" id="bOut"><h4>✅ Bot protected</h4><p id="bOutTxt"></p><div class="row"><button class="btn btn-gold" id="bDl" style="padding:12px 20px">⬇️ Download Protected Bot ZIP</button></div></div>'
+ +'<div class="note"><b>Token safety:</b> FLEXER shows only the variable name and line number when it finds a secret — never the value. Move tokens to <span class="kbd">BOT_TOKEN</span> environment variables before deploying.</div>'
+ +'<div class="protect"><span class="pic"><svg class="shield-mark" viewBox="0 0 48 48" aria-hidden="true" focusable="false"><use href="#flexerShieldMark"></use></svg></span><div><b>On-device protection</b><br>AES-256-GCM · PBKDF2-SHA-256 · 600,000 iterations. Archive paths are preserved; restore in the Decryption Center before running.</div></div>';
+ const drop=$('#bDrop'),input=$('#bInput');let botFile=null;
+ drop.onclick=()=>input.click();
+ ['dragenter','dragover'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.add('over')}));
+ ['dragleave','drop'].forEach(e=>drop.addEventListener(e,ev=>{ev.preventDefault();drop.classList.remove('over')}));
+ drop.addEventListener('drop',ev=>{ev.preventDefault();const f=[...ev.dataTransfer.files][0];if(f)pick(f)});
+ input.onchange=()=>{if(input.files[0])pick(input.files[0])};
+ function pick(f){
+  if(f.size>SETTINGS.maxMB*1048576){toast('Too large',f.name+' exceeds limit',true);return}
+  botFile=f;
+  $('#bFiles').innerHTML='<div class="filerow"><span>🤖</span><span class="fn">'+escapeHtml(f.name)+'</span><span class="fs">'+fmtSize(f.size)+'</span></div>';
+ }
+ strengthUI($('#bPass'),$('#bStr'));
+ function blog(m,c=''){const l=$('#bLog');l.style.display='block';const d=document.createElement('div');if(c)d.className=c;d.textContent=m;l.appendChild(d);l.scrollTop=l.scrollHeight}
+ function bprog(p2,t){const b=$('#bProg'),tt=$('#bProgTxt');b.classList.add('on');tt.classList.add('on');b.querySelector('i').style.width=p2+'%';tt.textContent=t}
+ $('#bRun').onclick=async()=>{
+  if(!botFile){toast('No bot ZIP','Upload your Telegram bot project first',true);return}
+  const pass=$('#bPass').value;
+  if(pass.length<12){toast('Password too short','Use at least 12 characters',true);return}
+  const btn=$('#bRun');btn.disabled=true;$('#bLog').innerHTML='';
+  const zip=new JSZip();const secrets=[];let encCount=0,skipCount=0;
+  try{
+   blog('🤖 Scanning bot project: '+botFile.name,'dim');
+   const src=await readZip(botFile);const entries=await zipEntries(src);
+   blog('📦 '+entries.length+' files found','dim');
+   for(let i=0;i<entries.length;i++){
+    const pth=entries[i];bprog(Math.round(i/entries.length*90),'Scanning '+pth+'…');
+    const data=await src.file(pth).async('arraybuffer');
+    const isCode=/\.(js|cjs|mjs|py)$/i.test(pth);
+    const isEnv=/\.env/i.test(pth)||/secret|token|credential|config/i.test(pth);
+    if(!isCode&&!isEnv){zip.file(pth,data);continue}
+    let text='';try{text=dec.decode(data)}catch(e){}
+    scanText(text).forEach(h=>{secrets.push(pth);blog('⚠ Secret pattern at '+pth+':'+h.line+' (value hidden)','warn')});
+    if(isEnv&&$('#bExclude').checked){zip.file(pth,data);skipCount++;blog('🔐 Excluded secret config: '+pth,'warn');continue}
+    if(isCode){zip.file(pth+'.flexer',await sealBytes(data,pass,pth,''));encCount++;blog('✓ Protected '+pth)}
+    else zip.file(pth,data);
+   }
+   if($('#bLoader').checked){zip.file('flexer-loader.cjs',NODE_LOADER);blog('🧩 Node runtime loader added')}
+   zip.file('FLEXER-BOT-README.txt','FLEXER ENCRYPTION — Telegram Bot Protection\n\nOutput is an encrypted backup (FLX1, AES-256-GCM, PBKDF2 600K). Restore in the Decryption Center before running.\nKeep BOT_TOKEN ONLY in environment variables. Never commit real tokens.\n');
+   bprog(96,'Packaging protected bot ZIP…');
+   const blob=await zipToBlob(zip);
+   const name=baseOf(botFile.name)+'-flexer-protected.zip';
+   addVault(name,blob,'encrypt');logHist('bot-zip','project',blob.size,'OK');
+   bprog(100,'Done');
+   $('#bOut').classList.add('on');
+   $('#bOutTxt').textContent='Protected '+encCount+' source file(s)'+(skipCount?', excluded '+skipCount+' secret config(s)':'')+(secrets.length?', '+[...new Set(secrets)].length+' file(s) contain secret patterns — move them to env vars!':'')+'.';
+   $('#bDl').onclick=()=>{downloadBlob(blob,name);toast('Bot ZIP downloaded',name)};
+   toast('🤖 Bot protected',name);renderDownloads();
+  }catch(e){blog('✗ '+e.message,'err')}
+  btn.disabled=false;
+ };
+}
+
+/* ============ Dashboard / Home stats ============ */
+function statsCalc(){
+ const encN=historyLog.filter(h=>h.status==='OK'&&h.op!=='decrypt'&&h.op!=='decrypt-zip').length;
+ const decN=historyLog.filter(h=>h.status==='OK'&&(h.op==='decrypt'||h.op==='decrypt-zip')).length;
+ const proj=historyLog.filter(h=>/zip|project|bot/.test(h.op+h.detail)).length;
+ const bytes=historyLog.reduce((a,h)=>a+(h.size||0),0);
+ return {encN,decN,proj,bytes,total:historyLog.length};
+}
+function counter(el,to){let cur=0;const step=Math.max(1,Math.ceil(to/40));const iv=setInterval(()=>{cur+=step;if(cur>=to){cur=to;clearInterval(iv)}el.textContent=cur.toLocaleString()},24)}
+function renderHomeStats(){/* home uses vault cards + demo; stats live on dashboard */}
+function renderDashboard(){
+ const s=statsCalc();
+ const waOpened=LS.get('waClicked',false),tgOpened=LS.get('tgClicked',false);
+ $('#gateBanner').innerHTML=(waOpened&&tgOpened)?'<div class="protect" style="margin-bottom:20px"><span class="pic">✅</span><div><b>Channels opened</b><br>WhatsApp & Telegram both opened on this device. Welcome to the vault.</div></div>':'<div class="note">👋 <b>New here?</b> Open both official channels from the join gate (door icon) — opening a link does not verify membership, it just takes you there.</div>';
+ $('#dashStats').innerHTML=
+  '<div class="stat"><div class="ic">🔐</div><div class="num" data-n="'+s.encN+'">0</div><div class="lbl">Total files encrypted</div></div>'
+ +'<div class="stat"><div class="ic">🔓</div><div class="num" data-n="'+s.decN+'">0</div><div class="lbl">Total files decrypted</div></div>'
+ +'<div class="stat"><div class="ic">📦</div><div class="num" data-n="'+s.proj+'">0</div><div class="lbl">Protected projects</div></div>'
+ +'<div class="stat"><div class="ic">💾</div><div class="num">'+fmtSize(s.bytes)+'</div><div class="lbl">Processed volume</div></div>';
+ $$('#dashStats .num[data-n]').forEach(el=>counter(el,+el.dataset.n));
+ const score=s.total===0?0:Math.min(100,55+s.encN*3+(s.decN>0?10:0));
+ $('#secScoreTxt').textContent=s.total===0?'No activity yet — encrypt a file to build your score.':'Based on vault activity on this device.';
+ $('#secScoreBadge').textContent=score+' / 100';
+ const lsBytes=JSON.stringify(localStorage).length;
+ $('#storageTxt').textContent='~'+fmtSize(lsBytes)+' used by local vault data (history & settings).';
+ $('#storageBadge').textContent=fmtSize(lsBytes);
+ const viz=$('#viz');
+ if(viz&&!viz.children.length){for(let i=0;i<36;i++){const b=document.createElement('i');b.style.height=(18+Math.random()*60)+'%';viz.appendChild(b)}
+  setInterval(()=>{if(!document.body.contains(viz))return;[...viz.children].forEach(b=>b.style.height=(14+Math.random()*82)+'%')},900)}
+ const tl=$('#dashTimeline');
+ tl.innerHTML=historyLog.slice(0,8).map(h=>'<div class="tl"><span class="dot" style="background:'+(h.status==='OK'?'var(--primary)':'var(--danger)')+'"></span><div><b>'+escapeHtml(h.op)+'</b> — '+escapeHtml(h.detail)+' • '+fmtSize(h.size)+'<small>'+new Date(h.time).toLocaleString()+' • '+h.status+'</small></div></div>').join('')||'<div class="empty"><span class="eic">🕘</span>No activity yet.</div>';
+}
+
+/* ============ History & Downloads ============ */
+function renderHistory(){
+ const b=$('#histBody');
+ b.innerHTML=historyLog.map((h,i)=>'<tr><td style="font-family:var(--font-m);font-size:11.5px;color:var(--muted)">'+new Date(h.time).toLocaleString()+'</td><td style="font-family:var(--font-m);font-size:12.5px">'+escapeHtml(h.op)+'</td><td><span class="badge">'+escapeHtml(h.detail)+'</span></td><td>'+fmtSize(h.size)+'</td><td><span class="badge '+(h.status==='OK'?'ok':'err')+'">'+h.status+'</span></td><td><button class="sm-btn danger" data-del="'+i+'">✕</button></td></tr>').join('');
+ $('#histEmpty').style.display=historyLog.length?'none':'block';
+ b.querySelectorAll('[data-del]').forEach(btn=>btn.onclick=()=>{historyLog.splice(+btn.dataset.del,1);LS.set('history',historyLog);renderHistory()});
+}
+$('#clearHistBtn').onclick=()=>{historyLog=[];LS.set('history',[]);renderHistory();toast('History cleared','Vault log wiped on this device')};
+$('#exportHistBtn').onclick=()=>{const txt=historyLog.map(h=>new Date(h.time).toISOString()+'  '+String(h.op).padEnd(12)+'  '+String(h.status).padEnd(7)+'  '+fmtSize(h.size).padEnd(10)+'  '+h.detail).join('\n');downloadBlob(new Blob(['FLEXER ENCRYPTION — Activity Log (no filenames, contents or passwords)\n\n'+(txt||'No entries')],{type:'text/plain'}),'flexer-activity-log.txt')};
+function renderDownloads(){
+ const list=$('#dlList');if(!list)return;
+ list.innerHTML=vault.map((v,i)=>'<div class="filerow"><span>'+(v.kind==='decrypt'?'🔓':'🔐')+'</span><span class="fn">'+escapeHtml(v.name)+'</span><span class="fs">'+fmtSize(v.size)+'</span><button class="sm-btn" data-dl="'+i+'">⬇️ Download</button><button class="fx" data-rm="'+i+'">✕</button></div>').join('');
+ const e=$('#dlEmpty');if(e)e.style.display=vault.length?'none':'block';
+ list.querySelectorAll('[data-dl]').forEach(b=>b.onclick=()=>downloadBlob(vault[+b.dataset.dl].blob,vault[+b.dataset.dl].name));
+ list.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{vault.splice(+b.dataset.rm,1);renderDownloads()});
+}
+$('#dlAllBtn').onclick=async()=>{
+ if(!vault.length){toast('Vault is empty','Encrypt something first',true);return}
+ const z=new JSZip();vault.forEach(v=>z.file(v.name,v.blob));
+ downloadBlob(await zipToBlob(z),'flexer-vault-downloads.zip');toast('📦 Vault ZIP downloaded',vault.length+' file(s)');
+};
+$('#clearDlBtn').onclick=()=>{vault=[];renderDownloads();toast('Vault cleared','Session outputs removed from memory')};
+
+/* ============ Settings ============ */
+function renderSettings(){
+ const p=$('#settingsPanel');
+ p.innerHTML='<h3>⚙️ Vault Preferences</h3><p class="sub">Saved locally on this device.</p>'
+ +'<div class="setrow"><div class="st2"><b>Theme</b><p>Obsidian (dark) or Champagne (light).</p></div><select class="input" id="sThemeSel" style="width:190px"><option value="dark"'+(document.body.classList.contains('light')?'':' selected')+'>🌙 Obsidian</option><option value="light"'+(document.body.classList.contains('light')?' selected':'')+'>☀️ Champagne</option></select></div>'
+ +'<div class="setrow"><div class="st2"><b>Background</b><p>Particles, cyber grid, or calm.</p></div><select class="input" id="sBgSel" style="width:190px"><option value="particles"'+(SETTINGS.bg==='particles'?' selected':'')+'>✨ Particles</option><option value="grid"'+(SETTINGS.bg==='grid'?' selected':'')+'>🕸️ Cyber grid</option><option value="calm"'+(SETTINGS.bg==='calm'?' selected':'')+'>🌙 Calm</option></select></div>'
+ +'<div class="setrow"><div class="st2"><b>Force Join gate</b><p>Show the channel join screen before the dashboard.</p></div><label class="switch"><input type="checkbox" id="sForce" '+(SETTINGS.forceJoin?'checked':'')+'><span class="sl"></span></label></div>'
+ +'<div class="setrow"><div class="st2"><b>Auto session timeout (minutes)</b><p>Lock back to the join gate after inactivity. 0 = never.</p></div><input class="input" style="width:110px" type="number" min="0" id="sTimeout" value="'+SETTINGS.autoTimeout+'"></div>'
+ +'<div class="field" style="margin-top:16px"><label>MAX FILE SIZE (MB)</label><input class="input" type="number" min="1" max="500" id="sMax" value="'+SETTINGS.maxMB+'"></div>'
+ +'<div class="field"><label>BRAND NAME</label><input class="input" id="sBrand" value="'+escapeHtml(SETTINGS.brand)+'"></div>'
+ +'<div class="field"><label>WHATSAPP CHANNEL URL</label><input class="input" id="sWa" value="'+escapeHtml(SETTINGS.wa)+'"></div>'
+ +'<div class="field"><label>TELEGRAM CHANNEL URL</label><input class="input" id="sTg" value="'+escapeHtml(SETTINGS.tg)+'"></div>'
+ +'<div class="field"><label>ACCOUNT</label><p style="color:var(--muted);font-size:13.5px;line-height:1.6">FLEXER runs fully on-device — there is no server account to sign into, and no password reset is possible by design. Your admin password (Admin Panel) is stored only as a salted hash on this device.</p></div>'
+ +'<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:8px"><button class="btn btn-gold" id="sSave">💾 Save Settings</button><button class="btn btn-ghost" id="sReset">Reset Defaults</button></div>'
+ +'<div class="note"><b>Privacy:</b> settings, history and the admin hash live only in this browser. Clearing site data removes them.</div>';
+ $('#sThemeSel').onchange=e=>applyTheme(e.target.value);
+ $('#sBgSel').onchange=e=>{SETTINGS.bg=e.target.value;saveSettings();if(window.__setBg)window.__setBg(e.target.value);toast('Background updated',e.target.value)};
+ $('#sSave').onclick=()=>{
+  SETTINGS.forceJoin=$('#sForce').checked;
+  SETTINGS.autoTimeout=Math.max(0,+$('#sTimeout').value||0);
+  SETTINGS.maxMB=Math.min(500,Math.max(1,+$('#sMax').value||64));
+  SETTINGS.brand=$('#sBrand').value.trim()||'FLEXER ENCRYPTION';
+  SETTINGS.wa=$('#sWa').value.trim()||SETTINGS.wa;
+  SETTINGS.tg=$('#sTg').value.trim()||SETTINGS.tg;
+  SETTINGS.bg=$('#sBgSel').value;
+  saveSettings();applyChannelLinks();resetIdleTimer();
+  toast('Settings saved','Your vault preferences are updated');
+ };
+ $('#sReset').onclick=()=>{SETTINGS={wa:'https://whatsapp.com/channel/0029Vb8jfdnHVvTeWMzO0o2u',tg:'https://t.me/DEV_FLEXER_x_OFFICIAL_CHANNEL',brand:'FLEXER ENCRYPTION',maxMB:64,forceJoin:true,autoTimeout:30,bg:'particles'};saveSettings();applyChannelLinks();if(window.__setBg)window.__setBg('particles');renderSettings();toast('Defaults restored')};
+}
+function applyChannelLinks(){
+ const wa=SETTINGS.wa,tg=SETTINGS.tg;
+ ['gateWa','sideWa'].forEach(id=>{const e=document.getElementById(id);if(e)e.href=wa});
+ ['gateTg','sideTg'].forEach(id=>{const e=document.getElementById(id);if(e)e.href=tg});
+}
+function applyTheme(mode){
+ const light=mode==='light';
+ document.body.classList.toggle('light',light);
+ $('#themeBtn').textContent=light?'☀️':'🌙';
+ LS.set('theme',light?'light':'dark');
+}
+
+/* ============ Admin Panel (hashed password, set by user) ============ */
+async function hashAdmin(pw){
+ const salt=LS.get('adminSalt',null);if(!salt)return null;
+ const km=await crypto.subtle.importKey('raw',enc.encode(pw),'PBKDF2',false,['deriveBits']);
+ const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:new Uint8Array(salt),iterations:ITER,hash:'SHA-256'},km,256);
+ return [...new Uint8Array(bits)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+function renderAdmin(){
+ const p=$('#adminPanel');
+ const hasAdmin=!!LS.get('adminHash',null);
+ const s=statsCalc();
+ if(!hasAdmin){
+  p.innerHTML='<h3>👑 Create Admin Access</h3><p class="sub">Set a replacement password for this browser. Its settings stay on this device; this is not a server-side login.</p>'
+  +'<div class="field"><label>ADMIN PASSWORD</label><input type="password" class="input" id="aNew" placeholder="Create admin password (12+ characters)"></div>'
+  +'<div class="field"><label>CONFIRM</label><input type="password" class="input" id="aNew2" placeholder="Repeat password"></div>'
+  +'<button class="btn btn-gold" id="aCreate">🔐 Create & Unlock</button>';
+  $('#aCreate').onclick=async()=>{
+   const a=$('#aNew').value,b=$('#aNew2').value;
+   if(a.length<12){toast('Too short','Use at least 12 characters',true);return}
+   if(a!==b){toast('Passwords do not match','',true);return}
+   const salt=randBytes(16);LS.set('adminSalt',[...salt]);
+   LS.set('adminHash',await hashAdmin(a));
+   sessionStorage.setItem('flexer_admin','1');
+   toast('Admin access created','Keep this password safe');renderAdmin();
+  };
+  return;
+ }
+ if(sessionStorage.getItem('flexer_admin')!=='1'){
+  p.innerHTML='<h3>🔒 Admin Locked</h3><p class="sub">Enter the device-local admin password to configure FLEXER. These settings do not change the live site.</p>'
+  +'<div class="field"><label>ADMIN PASSWORD</label><input type="password" class="input" id="aPass" placeholder="Admin password"></div>'
+  +'<button class="btn btn-gold" id="aUnlock">🔓 Unlock Panel</button><button class="btn btn-ghost" id="aForgot" style="margin-left:10px">Forgot? Reset</button>';
+  $('#aUnlock').onclick=async()=>{
+   const h=await hashAdmin($('#aPass').value);
+   if(h===LS.get('adminHash',null)){sessionStorage.setItem('flexer_admin','1');toast('👑 Welcome, Admin');renderAdmin()}
+   else toast('Wrong admin password','Try again',true);
+  };
+  $('#aForgot').onclick=()=>{if(confirm('Reset admin access? This clears the stored admin hash on this device.')){localStorage.removeItem('flexer_adminHash');localStorage.removeItem('flexer_adminSalt');sessionStorage.removeItem('flexer_admin');renderAdmin()}};
+  return;
+ }
+ p.innerHTML='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px"><span class="badge ok">👑 ADMIN ACTIVE</span><span class="badge">'+s.total+' operations</span><span class="badge">'+s.encN+' encrypted</span><span class="badge">'+s.decN+' decrypted</span><button class="sm-btn danger" id="aLock" style="margin-left:auto">🔒 Lock</button></div>'
+ +'<h3>📢 Channel & Force Join Configuration</h3><p class="sub">Links update instantly across the join gate, sidebar and footer.</p>'
+ +'<div class="field"><label>WHATSAPP CHANNEL URL</label><input class="input" id="adWa" value="'+escapeHtml(SETTINGS.wa)+'"></div>'
+ +'<div class="field"><label>TELEGRAM CHANNEL URL</label><input class="input" id="adTg" value="'+escapeHtml(SETTINGS.tg)+'"></div>'
+ +'<div class="setrow"><div class="st2"><b>Force Join enabled</b><p>Gate appears before the dashboard on new visits.</p></div><label class="switch"><input type="checkbox" id="adForce" '+(SETTINGS.forceJoin?'checked':'')+'><span class="sl"></span></label></div>'
+ +'<h3 style="margin-top:22px">🎨 Branding & Limits</h3>'
+ +'<div class="field"><label>BRAND NAME</label><input class="input" id="adBrand" value="'+escapeHtml(SETTINGS.brand)+'"></div>'
+ +'<div class="field"><label>MAX FILE SIZE (MB)</label><input class="input" type="number" id="adMax" value="'+SETTINGS.maxMB+'"></div>'
+ +'<button class="btn btn-gold" id="adSave">💾 Save Admin Settings</button>'
+ +'<div class="note" style="margin-top:18px"><b>Honest verification:</b> WhatsApp has no official public membership API, and Telegram membership checks require a bot backend with a token. FLEXER never fakes verification — opening a link does not verify membership.</div>';
+ $('#aLock').onclick=()=>{sessionStorage.removeItem('flexer_admin');renderAdmin()};
+ $('#adSave').onclick=()=>{
+  SETTINGS.wa=$('#adWa').value.trim()||SETTINGS.wa;
+  SETTINGS.tg=$('#adTg').value.trim()||SETTINGS.tg;
+  SETTINGS.forceJoin=$('#adForce').checked;
+  SETTINGS.brand=$('#adBrand').value.trim()||SETTINGS.brand;
+  SETTINGS.maxMB=Math.min(500,Math.max(1,+$('#adMax').value||64));
+  saveSettings();applyChannelLinks();toast('👑 Admin settings saved','Channels & branding updated everywhere');
+ };
+}
+
+/* ============ Boot, gate, theme, idle, demo ============ */
+function openApp(){
+ $('#joinGate').classList.add('hidden');
+ $('#app').classList.add('on');
+ route();
+}
+function showGate(){$('#joinGate').classList.remove('hidden');$('#app').classList.remove('on')}
+function gateState(){return {wa:LS.get('waClicked',false),tg:LS.get('tgClicked',false)}}
+function refreshGate(){
+ const g=gateState(),btn=$('#continueBtn');
+ if(g.wa)$('#waStatus').textContent='OPENED ↗ ✓';
+ if(g.tg)$('#tgStatus').textContent='OPENED ↗ ✓';
+ if(g.wa&&g.tg){btn.disabled=false;btn.textContent='CONTINUE TO DASHBOARD →'}
+ else{btn.disabled=true;btn.textContent='OPEN BOTH CHANNELS TO CONTINUE'}
+}
+$('#gateWa').addEventListener('click',()=>{LS.set('waClicked',true);setTimeout(refreshGate,300)});
+$('#gateTg').addEventListener('click',()=>{LS.set('tgClicked',true);setTimeout(refreshGate,300)});
+$('#continueBtn').onclick=()=>{
+ LS.set('joined',true);
+ toast('Welcome to FLEXER ENCRYPTION','Encrypt everything. Fear nothing.');
+ openApp();
+};
+$('#rejoinBtn').onclick=showGate;
+$('#themeBtn').onclick=()=>{
+ const light=!document.body.classList.contains('light');
+ applyTheme(light?'light':'dark');
+ toast(light?'☀️ Champagne light':'🌙 Obsidian dark');
+};
+$('#bellBtn').onclick=()=>toast('🔔 Notifications','Join the WhatsApp & Telegram channels for release alerts — links are in the sidebar.');
+$('#cSend').onclick=()=>{
+ const n=$('#cName').value.trim(),m=$('#cMsg').value.trim();
+ if(!m){toast('Message is empty','Write something first',true);return}
+ location.href='mailto:chh2850330@gmail.com?subject='+encodeURIComponent('FLEXER ENCRYPTION — '+n)+'&body='+encodeURIComponent(m);
+};
+let demoSealed=null;
+$('#demoBtn').onclick=async()=>{
+ const txt=$('#demoIn').value,pass=$('#demoPass').value;
+ if(!txt){toast('Type a secret first','',true);return}
+ if(pass.length<12){toast('Demo password too short','Use at least 12 characters',true);return}
+ const btn=$('#demoBtn');btn.disabled=true;btn.textContent='⏳ Encrypting (600K rounds)…';
+ try{
+  const blob=await encryptFile(enc.encode(txt),pass,'demo-secret.txt','text/plain');
+  demoSealed=await blob.arrayBuffer();
+  const bytes=new Uint8Array(demoSealed);
+  const hex=[...bytes.slice(0,64)].map(b=>b.toString(16).padStart(2,'0')).join(' ');
+  $('#demoOut').textContent='🔐 FLX1 sealed • '+fmtSize(demoSealed.byteLength)+' • '+hex+' …';
+  logHist('encrypt','demo',demoSealed.byteLength,'OK');
+  toast('Demo encrypted','Ciphertext shown locally — nothing uploaded');
+ }catch(e){toast('Encryption failed',e.message,true)}
+ btn.disabled=false;btn.textContent='🔐 Encrypt demo';
+};
+$('#demoDecBtn').onclick=async()=>{
+ const pass=$('#demoPass').value;
+ if(!demoSealed){toast('Nothing to decrypt yet','Press “Encrypt demo” first',true);return}
+ try{
+  const r=await decryptFile(demoSealed,pass);
+  $('#demoOut').textContent='🔓 Recovered: '+dec.decode(r.bytes);
+  toast('Demo decrypted','Round-trip verified in your browser');
+ }catch(e){$('#demoOut').textContent='✗ '+e.message;toast('Decryption failed',e.message,true)}
+};
+let idleTimer=null;
+function resetIdleTimer(){
+ clearTimeout(idleTimer);
+ if(!SETTINGS.autoTimeout)return;
+ idleTimer=setTimeout(()=>{if(!$('#joinGate').classList.contains('hidden'))return;showGate();toast('🔒 Session locked','Auto-timeout — welcome back')},SETTINGS.autoTimeout*60000);
+}
+['click','keydown','mousemove'].forEach(e=>addEventListener(e,()=>resetIdleTimer(),{passive:true}));
+(function boot(){
+ seedInitialAdmin();
+ applyChannelLinks();
+ if(LS.get('theme','dark')==='light')applyTheme('light');
+ if(SETTINGS.forceJoin){
+  // Treat each fresh website load as a new Force Join visit; prior local clicks do not skip the gate.
+  LS.set('joined',false);
+  LS.set('waClicked',false);
+  LS.set('tgClicked',false);
+ }
+ refreshGate();
+ if(SETTINGS.forceJoin)showGate();else openApp();
+ resetIdleTimer();
+ setTimeout(()=>$('#loader').classList.add('done'),1500);
+})();
+</script>
+</body>
+</html>
